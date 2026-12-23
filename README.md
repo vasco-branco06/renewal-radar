@@ -21,7 +21,14 @@ The tool is for a supplier who wants to find these chances. It does not find con
 
 Use these steps in order. They work with a fresh copy of the project folder.
 
-1. Get the project folder. Either clone the repository with `git clone`, using the address you were given, or download it as a ZIP file and unzip it.
+1. Get the project folder. Either clone the repository:
+
+   ```
+   git clone https://github.com/vasco-branco06/renewal-radar.git
+   cd renewal-radar
+   ```
+
+   Or download it as a ZIP file from https://github.com/vasco-branco06/renewal-radar and unzip it.
 
 2. Open a terminal in the project folder. On Windows, open the folder in File Explorer, click in the address bar, type `powershell` and press Enter.
 
