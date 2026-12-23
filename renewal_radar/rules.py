@@ -56,6 +56,7 @@ _DISTINCTIVE = frozenset(
     'ehf ets gbr ohg vof pte pvt sau slu slp sll'.split()
 )
 _ALSO_INITIALS = frozenset('sau slu slp sll'.split())
+_NAMES_WHEN_CAPITALISED = frozenset('epe aps doo'.split())
 _PHRASES = frozenset(
     (first, second)
     for first, second in (
@@ -69,8 +70,9 @@ _AMBIGUOUS = frozenset(
 _CLASSIC = frozenset('sa sl bv nv sas slo sal spa'.split())
 _NOT_IN_NAMES = frozenset('sl bv nv slo'.split())
 _PAIRS = frozenset('lp sc kk ev kg spa'.split())
+_NEEDS_MARKS = frozenset('sa se as ab ag ace ou spa sc ev kk'.split())
 _LOOKS_LIKE_A_NAME = frozenset('sa se ag ab ace ou'.split())
-_LEADING = frozenset('sa nv bv sas uab'.split())
+_LEADING = frozenset('nv bv sas uab'.split())
 _MIDDLE = frozenset('sl bv nv'.split())
 _TRADE_WORDS = frozenset('centro comunicaciones ensayos ingenieria laboral servicios sistemas soluciones'.split())
 _PARTNERS_FORM = re.compile(r'&.*,\s*P\.\s?C\.?$')
@@ -363,7 +365,7 @@ def _tokens(name: str) -> list[_Token]:
             last = found[-1]
             gap = name[last.end : start]
             if _continues(last, gap, word, name.startswith('.', end)):
-                spaced = last.spaced or (gap.strip() != '/' and any(map(str.isspace, gap)))
+                spaced = last.spaced or any(map(str.isspace, gap))
                 found[-1] = replace(last, pieces=(*last.pieces, word), end=end, spaced=spaced)
                 continue
         found.append(_Token((word,), start, end))
@@ -384,6 +386,13 @@ def _reads_as_initials(token: _Token, last: bool, given: bool) -> bool:
     return given and not token.closing
 
 
+def _reads_as_name(token: _Token) -> bool:
+    form = token.text
+    if len(form) < 6 and form != 'sarl' and form != token.raw.casefold():
+        return True
+    return form in _NAMES_WHEN_CAPITALISED and not token.dotted and token.raw.istitle()
+
+
 def _is_german_association(tokens: Sequence[_Token], position: int) -> bool:
     token = tokens[position]
     if token.pieces != ('E', 'V') or token.spaced or token.follower not in ('', '/', ','):
@@ -396,7 +405,9 @@ def _has_distinctive_form(name: str) -> bool:
     tokens = _tokens(name)
     given = any(token.text in _GIVEN_NAMES for token in tokens)
     for token in tokens:
-        if token.text in _DISTINCTIVE and not _reads_as_initials(token, token is tokens[-1], given):
+        if token.text not in _DISTINCTIVE or _reads_as_name(token):
+            continue
+        if not _reads_as_initials(token, token is tokens[-1], given):
             return True
     if any((first.text, second.text) in _PHRASES for first, second in zip(tokens, tokens[1:])):
         return True
@@ -457,6 +468,9 @@ def _counts_as_form(tokens: Sequence[_Token], position: int, words: frozenset[st
     token = tokens[position]
     if _is_german_association(tokens, position):
         return True
+    marked = token.separated or (token.dotted and not token.spaced)
+    if not marked and (token.initials or token.text in _NEEDS_MARKS):
+        return False
     if token.text not in _AMBIGUOUS or len(tokens) == 1 or _looks_personal(tokens, position, words):
         return False
     if token.closing:

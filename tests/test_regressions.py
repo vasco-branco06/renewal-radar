@@ -21,7 +21,6 @@ ORGANISATIONS = {
     '900001301': 'Aurora Inventada Partners L.P.',
     '900001302': 'Bufete Imaginario SLP',
     '900001303': 'Rede Fictícia A.I.S.B.L.',
-    '900001304': 'Officine Esempio Spa',
     '900001305': 'Servicios Imaginarios SL Zona Norte',
     '900001306': 'Musterwerk GbR',
     '900001307': 'Eksempel Data A/S',
@@ -30,7 +29,6 @@ ORGANISATIONS = {
     '900001310': 'Associação Exemplo Fictício',
     '900001311': 'Cooperativa Exemplo do Vale',
     '900001312': 'Verein Beispiel Muster',
-    '900001331': 'SA Zorba',
     '900001332': 'Zorba bv',
     '900001333': 'Zorba,sa',
     '900001334': 'Zorba S/A',
@@ -96,6 +94,36 @@ SHOWN_BY_ORGANISATION_NIF = {
     '900001442': ('609990012', 'Miradouro Inventado das Marés'),
     '900001443': ('989990010', 'Farol Imaginário Boreal'),
 }
+ORGANISATIONS_HIDDEN_IN_DOUBT = {
+    '900001304': 'Officine Esempio Spa',
+    '900001331': 'SA Zorba',
+}
+PEOPLE_HIDDEN_IN_DOUBT = {
+    '900001451': 'ADELINO TESTE SA',
+    '900001452': 'zulmira sa',
+    '900001453': 'ZULMIRA TESTE SE',
+    '900001454': 'ZULMIRA TESTE AS',
+    '900001455': 'ZULMIRA PRATES ACE',
+    '900001456': 'ZULMIRA SPA',
+    '900001457': 'SA, ZULMIRA',
+    '900001458': 'Zulmira Prates S. A.',
+    '900001459': 'Zulmira Prates S. L.',
+    '900001460': 'Zulmira Epé Prates',
+    '900001461': 'Zulmira Aps Prates',
+    '900001462': 'HERMÍNIA TESTE AG',
+    '900001463': 'Quitéria Prates B. V.',
+    '900001464': 'Deolinda Doo Prates',
+}
+SHOWN_BY_UNAMBIGUOUS_FORM = {
+    '900001471': 'Zorba S.A.',
+    '900001472': 'Zorba, SA',
+    '900001473': 'Zorba - SA',
+    '900001474': 'Zorba S.p.A.',
+    '900001475': 'Zorba, S. A.',
+    '900001476': 'Zorba SL',
+    '900001477': 'Zorba EPE',
+    '900001478': 'Zorba E.P.E.',
+}
 
 
 class RegressionTests(RadarCase):
@@ -117,6 +145,12 @@ class RegressionTests(RadarCase):
         records += [
             contract(number, adjudicatarios=[entity(nif, name)], objectoContrato=f'Serviços prestados por {name}')
             for number, (nif, name) in (HIDDEN_BY_NIF_SERIES | SHOWN_BY_FORM | SHOWN_BY_ORGANISATION_NIF).items()
+        ]
+        records += [
+            contract(number, adjudicatarios=[entity('-', name)], objectoContrato=f'Serviços prestados por {name}')
+            for number, name in (
+                ORGANISATIONS_HIDDEN_IN_DOUBT | PEOPLE_HIDDEN_IN_DOUBT | SHOWN_BY_UNAMBIGUOUS_FORM
+            ).items()
         ]
         return {2026: (records, [])}
 
@@ -223,6 +257,58 @@ class RegressionTests(RadarCase):
         report = self.report()
         for number, (nif, name) in SHOWN_BY_ORGANISATION_NIF.items():
             with self.subTest(nif=nif, name=name):
+                self.assertEqual(name, report.row(number)['supplier'])
+                self.assertIn(name, report.html_row(number))
+                self.assertNotIn(HIDDEN, report.html_row(number))
+
+    def test_person_with_a_doubtful_form_is_hidden_in_the_csv(self) -> None:
+        report = self.report()
+        for number, name in PEOPLE_HIDDEN_IN_DOUBT.items():
+            with self.subTest(name=name):
+                self.assertEqual(HIDDEN, report.row(number)['supplier'])
+                self.assertNotIn(fold(name), fold(report.csv_text))
+
+    def test_person_with_a_doubtful_form_is_hidden_in_the_html(self) -> None:
+        report = self.report()
+        page = unescape(report.html_text)
+        for number, name in PEOPLE_HIDDEN_IN_DOUBT.items():
+            with self.subTest(name=name):
+                self.assertIn(HIDDEN, report.html_row(number))
+                self.assertNotIn(fold(name), fold(page))
+
+    def test_person_with_a_doubtful_form_is_hidden_in_the_draft(self) -> None:
+        for number, name in PEOPLE_HIDDEN_IN_DOUBT.items():
+            with self.subTest(name=name):
+                completed, path = self.draft(number, f'draft-{number}.txt')
+                self.assert_ok(completed)
+                self.assertNotIn(fold(name), fold(squeeze(path.read_text(encoding='utf-8'))))
+
+    def test_organisation_with_a_doubtful_form_is_hidden_in_the_csv(self) -> None:
+        report = self.report()
+        for number, name in ORGANISATIONS_HIDDEN_IN_DOUBT.items():
+            with self.subTest(name=name):
+                self.assertEqual(HIDDEN, report.row(number)['supplier'])
+                self.assertNotIn(fold(name), fold(report.csv_text))
+
+    def test_organisation_with_a_doubtful_form_is_hidden_in_the_html(self) -> None:
+        report = self.report()
+        page = unescape(report.html_text)
+        for number, name in ORGANISATIONS_HIDDEN_IN_DOUBT.items():
+            with self.subTest(name=name):
+                self.assertIn(HIDDEN, report.html_row(number))
+                self.assertNotIn(fold(name), fold(page))
+
+    def test_organisation_with_a_doubtful_form_is_hidden_in_the_draft(self) -> None:
+        for number, name in ORGANISATIONS_HIDDEN_IN_DOUBT.items():
+            with self.subTest(name=name):
+                completed, path = self.draft(number, f'draft-{number}.txt')
+                self.assert_ok(completed)
+                self.assertNotIn(fold(name), fold(squeeze(path.read_text(encoding='utf-8'))))
+
+    def test_organisation_with_an_unambiguous_short_form_is_shown_by_name(self) -> None:
+        report = self.report()
+        for number, name in SHOWN_BY_UNAMBIGUOUS_FORM.items():
+            with self.subTest(name=name):
                 self.assertEqual(name, report.row(number)['supplier'])
                 self.assertIn(name, report.html_row(number))
                 self.assertNotIn(HIDDEN, report.html_row(number))
