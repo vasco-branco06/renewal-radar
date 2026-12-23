@@ -480,7 +480,7 @@ def has_company_form(name: str) -> bool:
 
 def is_natural_person(nif: str | None, name: str) -> bool:
     number = normalise_nif(nif or '')
-    if number.startswith(('1', '2', '3')):
+    if number.startswith(('1', '2', '3', '45')):
         return True
     return not is_valid_nif(number) and not has_company_form(name)
 

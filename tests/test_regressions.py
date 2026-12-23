@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from tests.support import FRAMEWORK_NOTE, HIDDEN, RadarCase, Record, contract, entity, fold
+from html import unescape
+
+from tests.support import FRAMEWORK_NOTE, HIDDEN, RadarCase, Record, contract, entity, fold, squeeze
 
 PROCEDURES = {
     '900001201': ('Ao abrigo do art.º 259.º', 'yes'),
@@ -53,6 +55,22 @@ PEOPLE = {
     '900001329': 'Ana S. L. Prates',
     '900001330': 'Rui A. S., Prates',
 }
+HIDDEN_BY_NIF_45 = {
+    '900001401': ('459990012', 'Olívia Inventada Serrano'),
+    '900001402': ('459990020', 'Xavier Fictício Moreira'),
+    '900001403': (' 459990039 ', 'Noémia Imaginária Falcão'),
+    '900001404': ('459 990 047', 'Baltasar Suposto Leiria'),
+    '900001405': ('\t459990055\t', 'Quitéria Simulada Ramos'),
+    '900001406': ('459\t990\t063', 'Valdemar Hipotético Brito'),
+    '900001407': ('459990071', 'Zorba Inventado, Lda'),
+}
+SHOWN_BY_NIF = {
+    '900001411': ('509990452', 'Atelier Imaginário Norte'),
+    '900001412': ('545990017', 'Oficina Fictícia Poente'),
+    '900001413': ('409990019', 'Estúdio Inventado Sul, Lda'),
+    '900001414': ('449990010', 'Armazém Simulado Nascente, S.A.'),
+    '900001415': ('469990015', 'Viveiro Suposto Central, Lda'),
+}
 
 
 class RegressionTests(RadarCase):
@@ -66,6 +84,10 @@ class RegressionTests(RadarCase):
         records += [contract(number, objectoContrato=source) for number, (source, _) in OBJECTS.items()]
         records += [
             contract(number, adjudicatarios=[entity('-', name)]) for number, name in (ORGANISATIONS | PEOPLE).items()
+        ]
+        records += [
+            contract(number, adjudicatarios=[entity(nif, name)], objectoContrato=f'Serviços prestados por {name}')
+            for number, (nif, name) in (HIDDEN_BY_NIF_45 | SHOWN_BY_NIF).items()
         ]
         return {2026: (records, [])}
 
@@ -99,6 +121,40 @@ class RegressionTests(RadarCase):
                 self.assertEqual(HIDDEN, report.row(number)['supplier'])
                 self.assertIn(HIDDEN, report.html_row(number))
                 self.assertNotIn(fold(name), fold(report.visible))
+
+    def test_nif_starting_with_45_is_hidden_in_the_csv(self) -> None:
+        report = self.report()
+        for number, (nif, name) in HIDDEN_BY_NIF_45.items():
+            with self.subTest(nif=nif, name=name):
+                self.assertEqual(HIDDEN, report.row(number)['supplier'])
+                self.assertNotIn(fold(name), fold(report.csv_text))
+                self.assertNotIn(''.join(nif.split()), ''.join(report.csv_text.split()))
+
+    def test_nif_starting_with_45_is_hidden_in_the_html(self) -> None:
+        report = self.report()
+        page = unescape(report.html_text)
+        for number, (nif, name) in HIDDEN_BY_NIF_45.items():
+            with self.subTest(nif=nif, name=name):
+                self.assertIn(HIDDEN, report.html_row(number))
+                self.assertNotIn(fold(name), fold(page))
+                self.assertNotIn(''.join(nif.split()), ''.join(page.split()))
+
+    def test_nif_starting_with_45_is_hidden_in_the_draft(self) -> None:
+        for number, (nif, name) in HIDDEN_BY_NIF_45.items():
+            with self.subTest(nif=nif, name=name):
+                completed, path = self.draft(number, f'draft-{number}.txt')
+                self.assert_ok(completed)
+                text = path.read_text(encoding='utf-8')
+                self.assertNotIn(fold(name), fold(squeeze(text)))
+                self.assertNotIn(''.join(nif.split()), ''.join(text.split()))
+
+    def test_valid_nif_starting_with_5_or_another_4_is_shown_by_name(self) -> None:
+        report = self.report()
+        for number, (nif, name) in SHOWN_BY_NIF.items():
+            with self.subTest(nif=nif, name=name):
+                self.assertEqual(name, report.row(number)['supplier'])
+                self.assertIn(name, report.html_row(number))
+                self.assertNotIn(HIDDEN, report.html_row(number))
 
     def test_disguised_formulas_get_an_apostrophe_in_the_csv(self) -> None:
         report = self.report()
