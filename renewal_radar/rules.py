@@ -365,7 +365,7 @@ def _occurrences(folded: str, name: str) -> Iterator[tuple[int, int]]:
         yield found.span()
 
 
-def remove_names(text: str, names: Sequence[str]) -> str:
+def remove_names(text: str, names: Sequence[str], marker: str = HIDDEN_NAME) -> str:
     if not names:
         return text
     folded, starts, ends = _folded_positions(text)
@@ -376,18 +376,18 @@ def remove_names(text: str, names: Sequence[str]) -> str:
     done = 0
     for start, end in spans:
         if start >= done:
-            pieces += [text[done:start], HIDDEN_NAME]
+            pieces += [text[done:start], marker]
         done = max(done, end)
     return ''.join(pieces) + text[done:]
 
 
-def object_text(contract: Contract, suppliers: Sequence[Supplier]) -> str:
+def object_text(contract: Contract, suppliers: Sequence[Supplier], marker: str = HIDDEN_NAME) -> str:
     hidden = [
         _value(record, 'descEntContrato')
         for record, supplier in zip(contract.suppliers or [], suppliers)
         if supplier.hidden
     ]
-    return remove_names(contract.object or '', hidden)
+    return remove_names(contract.object or '', hidden, marker)
 
 
 def reasons_text(estimated: Estimate, window: ActionWindow | None, framework: bool) -> str:

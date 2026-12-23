@@ -483,13 +483,6 @@ def _modifications_of(connection: sqlite3.Connection, identifier: str) -> list[M
     return [_modification(change[1:]) for change in changes]
 
 
-def _all_modifications(connection: sqlite3.Connection) -> dict[str, list[Modification]]:
-    changes: dict[str, list[Modification]] = {}
-    for change in connection.execute(_MODIFICATION_QUERY):
-        changes.setdefault(change[0], []).append(_modification(change[1:]))
-    return changes
-
-
 _CHANGED_DEADLINES = (
     'WITH changed AS (SELECT contract_id, MIN(deadline_days) AS low, MAX(deadline_days) AS high '
     'FROM modifications WHERE deadline_days > 0 GROUP BY contract_id) '
@@ -502,20 +495,17 @@ _SHORTEST = f'MIN(COALESCE({_ORIGINAL}, low), COALESCE(low, {_ORIGINAL}))'
 def iter_candidates(
     connection: sqlite3.Connection,
     min_price: float,
-    include_closed: bool = False,
-    end_between: tuple[date, date] | None = None,
+    include_closed: bool,
+    end_between: tuple[date, date],
 ) -> Iterator[Contract]:
-    query = f'{_CONTRACT_QUERY} WHERE price >= ?'
-    values: list[Any] = [min_price]
+    query = (
+        f'{_CHANGED_DEADLINES}{_CONTRACT_QUERY} LEFT JOIN changed ON changed.contract_id = contracts.id '
+        'WHERE price >= ?'
+    )
     if not include_closed:
         query += " AND COALESCE(closed_on, '') = '' AND COALESCE(end_type, '') = ''"
-    if end_between is not None:
-        query = query.replace(' WHERE ', ' LEFT JOIN changed ON changed.contract_id = contracts.id WHERE ')
-        query = _CHANGED_DEADLINES + query
-        query += f' AND julianday(signed) + {_LONGEST} >= julianday(?)'
-        query += f' AND julianday(signed) + {_SHORTEST} <= julianday(?)'
-        values += [day.isoformat() for day in end_between]
-    changes = None if end_between is not None else _all_modifications(connection)
+    query += f' AND julianday(signed) + {_LONGEST} >= julianday(?)'
+    query += f' AND julianday(signed) + {_SHORTEST} <= julianday(?)'
+    values = [min_price, *(day.isoformat() for day in end_between)]
     for row in connection.execute(query, values):
-        found = _modifications_of(connection, row[0]) if changes is None else changes.get(row[0], ())
-        yield _contract(row, found)
+        yield _contract(row, _modifications_of(connection, row[0]))

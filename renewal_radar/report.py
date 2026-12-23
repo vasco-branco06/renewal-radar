@@ -27,13 +27,10 @@ _HEADINGS = (
     'Object',
     'Current supplier',
     'Price at signing',
-    'Signed',
-    'Deadline',
+    'Signed and deadline',
     'Estimated end',
     'Action window',
-    'Date confidence',
     'Why it is listed',
-    'Portal BASE',
 )
 
 _STYLE = """
@@ -48,14 +45,17 @@ body { margin: 0; padding: 1rem; background: var(--back); color: var(--text);
 h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
 .summary { font-weight: 600; }
 .legend { color: var(--muted); max-width: 60rem; padding-left: 1.2rem; }
-table { border-collapse: collapse; width: 100%; font-size: .87rem; }
-th, td { border-bottom: 1px solid var(--line); padding: .5rem; text-align: left; vertical-align: top;
-  overflow-wrap: break-word; }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: .87rem; }
+th, td { border-bottom: 1px solid var(--line); padding: .5rem .4rem; text-align: left; vertical-align: top;
+  overflow-wrap: anywhere; }
 th { background: var(--band); }
-td:nth-child(2) { min-width: 14rem; }
-td:nth-child(10) { min-width: 14rem; color: var(--muted); }
-td:nth-child(4), td:nth-child(5), td:nth-child(7), td:nth-child(8) { white-space: nowrap; }
-a { color: var(--link); }
+th:nth-child(1) { width: 15%; }
+th:nth-child(2) { width: 22%; }
+th:nth-child(3) { width: 13%; }
+th:nth-child(4), th:nth-child(5), th:nth-child(6), th:nth-child(7) { width: 9%; }
+th:nth-child(8) { width: 14%; }
+td:nth-child(8) { color: var(--muted); }
+a { color: var(--link); display: block; }
 small { color: var(--muted); display: block; }
 @media (max-width: 70rem) {
   thead { display: none; }
@@ -63,7 +63,6 @@ small { color: var(--muted); display: block; }
   tr { border: 1px solid var(--line); border-radius: .5rem; margin-bottom: .8rem; padding: .3rem .6rem; }
   td { border: 0; padding: .25rem 0; }
   td::before { display: block; color: var(--muted); font-size: .75rem; font-weight: 600; }
-  td:nth-child(n) { min-width: 0; white-space: normal; }
 }
 """
 
@@ -111,7 +110,8 @@ def _portuguese(text: str) -> str:
 def _entities(listing: Listing) -> str:
     names = ' | '.join(map(_portuguese, listing.entities)) or NOT_STATED
     nifs = f'<small>NIF {_escape(listing.entity_nif)}</small>' if listing.entity_nif else ''
-    return names + nifs
+    link = f'<a href="{_escape(listing.link)}">Portal BASE {_escape(listing.contract_id)}</a>'
+    return names + nifs + link
 
 
 def _price(listing: Listing) -> str:
@@ -130,13 +130,10 @@ def _cells(listing: Listing) -> tuple[str, ...]:
         _portuguese(listing.object) if listing.object else NOT_STATED,
         ' | '.join(map(_portuguese, listing.suppliers)) or NOT_STATED,
         _price(listing),
-        listing.signing_date.isoformat(),
-        f'{listing.deadline_days} days',
-        f'{listing.estimated_end.isoformat()}<small>estimate</small>',
+        f'{listing.signing_date.isoformat()}<small>{listing.deadline_days} days</small>',
+        f'{listing.estimated_end.isoformat()}<small>estimate, {listing.date_confidence} confidence</small>',
         _window(listing),
-        listing.date_confidence,
         _escape(listing.reasons),
-        f'<a href="{_escape(listing.link)}">{_escape(listing.contract_id)}</a>',
     )
 
 

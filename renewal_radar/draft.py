@@ -15,6 +15,7 @@ from renewal_radar.rules import (
     Listing,
     build_listing,
     is_closed,
+    object_text,
     suppliers_of,
 )
 from renewal_radar.store import Contract, RadarError, contract_by_id
@@ -33,6 +34,7 @@ _MONTHS = (
     'novembro',
     'dezembro',
 )
+_HIDDEN_NAME = '[nome ocultado]'
 _NIF = re.compile(r'[0-9]{9}')
 _ATOM = r'[^\s@.<>()\[\],;:"\\|]+'
 _ADDRESS = re.compile(rf'[^\s@<>()\[\],;:"\\|]+@{_ATOM}(?:\.{_ATOM})+')
@@ -121,6 +123,7 @@ def draft_text(listing: Listing, contract: Contract, config: Config, recipient: 
     suppliers = _supplier_names(contract, config)
     end = portuguese_date(listing.estimated_end)
     sender = config.sender
+    subject = object_text(contract, suppliers_of(contract, config), _HIDDEN_NAME)
     lines = [
         f'Para: {recipient or "[por preencher]"}',
         f'Assunto: Contrato com fim estimado em {end}',
@@ -130,7 +133,7 @@ def draft_text(listing: Listing, contract: Contract, config: Config, recipient: 
         'Ao consultar os dados públicos do Portal BASE, identificámos o seguinte contrato:',
         '',
         f'{"Entidades adjudicantes" if len(entities) > 1 else "Entidade adjudicante"}: {_joined(entities)}',
-        f'Objeto: {_one_line(listing.object) or "não indicado"}',
+        f'Objeto: {_one_line(subject) or "não indicado"}',
     ]
     if suppliers:
         lines.append(f'{"Adjudicatários" if len(suppliers) > 1 else "Adjudicatário"}: {_joined(suppliers)}')
