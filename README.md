@@ -194,7 +194,7 @@ In every other case (another NIF, `-`, empty or malformed) the report and the CS
 
 The Portal BASE link of each contract still shows the supplier.
 
-A draft leaves a hidden supplier out. The checklist leaves out contracts with a hidden supplier. A hidden full name in the object text becomes `[hidden]` in the report and the CSV file, and `[nome ocultado]` in a draft. Only the exact full name is removed. A shorter or different form can stay, so read the text before you share a report.
+A draft leaves a hidden supplier out. The checklist leaves out contracts with a hidden supplier. A hidden supplier's full name or NIF in the object text becomes `[hidden]` in the report and the CSV file, and `[nome ocultado]` in a draft. The NIF is also removed when it has spaces or dots between the digits, or `PT` in front. Only the exact full name is removed, whatever its capitals and accents. A shorter or different form can stay, so read the text before you share a report. A very short name, such as `Sá`, also removes any equal separate word, such as `SA`.
 
 To show all suppliers, set this in `renewal-radar.toml`:
 

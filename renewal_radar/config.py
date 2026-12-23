@@ -119,7 +119,7 @@ def _strings(table: Table, key: str, default: tuple[str, ...], name: str) -> tup
     return tuple(item.strip() for item in value)
 
 
-def _is_works(kind: str) -> bool:
+def is_works(kind: str) -> bool:
     decomposed = unicodedata.normalize('NFKD', kind)
     plain = ''.join(letter for letter in decomposed if not unicodedata.combining(letter))
     return _WORKS in ' '.join(plain.casefold().split())
@@ -130,7 +130,7 @@ def _filters(value: Any) -> Filters:
     keys = tuple(Filters.__dataclass_fields__)
     table = _table(value, 'filters', keys)
     types = _strings(table, 'types', default.types, 'filters')
-    if any(map(_is_works, types)):
+    if any(map(is_works, types)):
         raise RadarError('filters.types must not include public works contracts')
     return Filters(
         types,

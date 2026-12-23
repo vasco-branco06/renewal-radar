@@ -2,7 +2,19 @@ from __future__ import annotations
 
 from html import unescape
 
-from tests.support import FRAMEWORK_NOTE, HIDDEN, SENDER, RadarCase, Record, contract, entity, fold, squeeze
+from tests.support import (
+    FRAMEWORK_NOTE,
+    GOODS,
+    HIDDEN,
+    SENDER,
+    WORKS,
+    RadarCase,
+    Record,
+    contract,
+    entity,
+    fold,
+    squeeze,
+)
 
 PROCEDURES = {
     '900001201': ('Ao abrigo do art.º 259.º', 'yes'),
@@ -62,6 +74,43 @@ SEVERAL_SUPPLIERS = {
         ('509990452', 'Tipografia Fictícia Nascente'),
     ),
 }
+UNMASKED = SENDER + '[privacy]\nhide_natural_persons = false\n'
+PERSON = 'Ilda Inventada Moura'
+MASKED_OBJECTS = {
+    '900001501': ('299990010', PERSON, 'Aulas, NIF 299990010, em 2026', 'Aulas, NIF {}, em 2026'),
+    '900001502': ('299990010', PERSON, 'Aulas (299 990 010)', 'Aulas ({})'),
+    '900001503': ('299990010', PERSON, 'Aulas por 299.990.010.', 'Aulas por {}.'),
+    '900001504': ('PT299990010', PERSON, 'Aulas, NIF PT299990010', 'Aulas, NIF {}'),
+    '900001505': ('299990010', PERSON, 'Aulas, NIF pt 299\u00a0990\u00a0010', 'Aulas, NIF {}'),
+    '900001506': ('299990010', PERSON, f'Aulas por {PERSON}, NIF:299990010', 'Aulas por {}, NIF:{}'),
+    '900001507': ('299.990.010', PERSON, 'Aulas, NIF 299990010', 'Aulas, NIF {}'),
+    '900001508': ('299990010', PERSON, 'Lote 3 299990010 2026', 'Lote 3 {} 2026'),
+    '900001509': ('299990010', PERSON, 'Em 2026 299 990 010 12 meses', 'Em 2026 {} 12 meses'),
+    '900001510': ('299990010', PERSON, 'Lote 3 299.990.010 100 horas', 'Lote 3 {} 100 horas'),
+    '900001521': ('299990010', 'Sá', 'Aulas de SÁ e Sá, no Sabugal, com Rosa', 'Aulas de {} e {}, no Sabugal, com Rosa'),
+    '900001522': ('299990010', 'A. B', 'Aulas de A. B, sala A. Branca', 'Aulas de {}, sala A. Branca'),
+}
+KEPT_OBJECTS = {
+    '900001531': ('299990010', PERSON, 'Refs 1299990010, 2999900101 e 1299990010 5'),
+    '900001532': ('299990010', PERSON, 'Total 1 299 990 010 e 1.299.990.010'),
+    '900001533': ('299990010', PERSON, 'Total 299 990 010 000, 299.990.010.000 e 299990010.50'),
+    '900001534': ('-', PERSON, 'Aulas - NIF 299990010 - sala 0'),
+    '900001535': ('', PERSON, 'Aulas, NIF 299990010, sala 0'),
+    '900001536': ('29999001', PERSON, 'Aulas, ref. 29999001'),
+    '900001537': ('999999999', PERSON, 'Aulas, ref. 999999999'),
+    '900001538': ('509990452', 'Atelier Imaginário Norte', 'Obra, NIF 509990452'),
+    '900001539': ('-', '-', 'Aulas - sala 0. Fim'),
+    '900001540': ('-', '.', 'Aulas - sala 0. Fim'),
+    '900001541': ('-', '', 'Aulas - sala 0. Fim'),
+}
+WARNED_CONTRACTS = {
+    '900001601': ({'tipoContrato': [WORKS]}, ['public works']),
+    '900001602': ({'tipoContrato': [GOODS, ' EMPREITADAS  de obras publicas ']}, ['public works']),
+    '900001603': ({'estadoContrato': 'Em Anulação'}, ['has the status Em Anula']),
+    '900001604': ({'estadoContrato': ' em anulação '}, ['has the status em anula']),
+    '900001605': ({'tipoContrato': [WORKS], 'estadoContrato': 'Em Anulação'}, ['public works', 'has the status Em Anula']),
+    '900001606': ({}, []),
+}
 
 
 class RegressionTests(RadarCase):
@@ -83,6 +132,14 @@ class RegressionTests(RadarCase):
         records += [
             contract(number, adjudicatarios=[entity(nif, name) for nif, name in several])
             for number, several in SEVERAL_SUPPLIERS.items()
+        ]
+        texts = {number: (nif, name, text) for number, (nif, name, text, _) in MASKED_OBJECTS.items()} | KEPT_OBJECTS
+        records += [
+            contract(number, adjudicatarios=[entity(nif, name)], objectoContrato=text)
+            for number, (nif, name, text) in texts.items()
+        ]
+        records += [
+            contract(number, objectoContrato='Pintura', **changes) for number, (changes, _) in WARNED_CONTRACTS.items()
         ]
         return {2026: (records, [])}
 
@@ -150,7 +207,7 @@ class RegressionTests(RadarCase):
                         self.assertNotIn(fold(name), fold(squeeze(text)))
 
     def test_draft_with_masking_off_names_every_supplier(self) -> None:
-        text = self.draft_of('900001451', 'unmasked', SENDER + '[privacy]\nhide_natural_persons = false\n')
+        text = self.draft_of('900001451', 'unmasked', UNMASKED)
         self.assertEqual(
             [
                 'Adjudicatários: Orlando Inventado Peixoto, Tipografia Fictícia Nascente, '
@@ -164,3 +221,40 @@ class RegressionTests(RadarCase):
         for number, (source, expected) in OBJECTS.items():
             with self.subTest(source=ascii(source)):
                 self.assertEqual(expected, report.row(number)['object'])
+
+    def assert_object(self, number: str, report: str, draft: str, settings: str = SENDER) -> None:
+        listed = self.report(settings=settings)
+        self.assertEqual(report, listed.row(number)['object'])
+        self.assertIn(squeeze(report), listed.html_row(number))
+        text = self.draft_of(number, f'object-{abs(hash(settings))}', settings)
+        self.assertIn(f'Objeto: {squeeze(draft)}', text.splitlines())
+
+    def test_hidden_nif_and_short_name_are_removed_from_the_object(self) -> None:
+        for number, (_, _, source, expected) in MASKED_OBJECTS.items():
+            with self.subTest(source=source):
+                self.assert_object(
+                    number, expected.replace('{}', '[hidden]'), expected.replace('{}', '[nome ocultado]')
+                )
+
+    def test_longer_numbers_placeholders_and_shown_nifs_stay_in_the_object(self) -> None:
+        for number, (nif, name, source) in KEPT_OBJECTS.items():
+            with self.subTest(nif=nif, name=name, source=source):
+                self.assert_object(number, source, source)
+
+    def test_nothing_is_removed_from_the_object_with_masking_off(self) -> None:
+        for number, (_, _, source, _) in MASKED_OBJECTS.items():
+            with self.subTest(source=source):
+                self.assert_object(number, source, source, UNMASKED)
+
+    def test_draft_warns_about_works_and_contracts_being_cancelled(self) -> None:
+        plain = self.draft_of('900001606', 'plain')
+        for number, (_, expected) in WARNED_CONTRACTS.items():
+            with self.subTest(number=number):
+                completed, path = self.draft(number, f'warned-{number}.txt')
+                self.assert_ok(completed)
+                warnings = completed.stderr.splitlines()
+                self.assertEqual(len(expected), len(warnings), warnings)
+                for part, warning in zip(expected, warnings):
+                    self.assertTrue(warning.startswith(f'warning: contract {number} '), warning)
+                    self.assertIn(part, warning)
+                self.assertEqual(plain.replace('900001606', number), path.read_text(encoding='utf-8'))

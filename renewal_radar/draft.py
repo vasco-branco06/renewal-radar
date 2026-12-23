@@ -7,13 +7,14 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from renewal_radar.config import Config, load_do_not_contact, normalise_nif
+from renewal_radar.config import Config, Filters, is_works, load_do_not_contact, normalise_nif
 from renewal_radar.report import write_atomically
 from renewal_radar.rules import (
     FRAMEWORK_NOTE,
     NOT_STATED,
     Listing,
     build_listing,
+    has_status,
     is_closed,
     object_text,
     suppliers_of,
@@ -172,6 +173,10 @@ def _warnings(listing: Listing, contract: Contract, as_of: date) -> tuple[str, .
         found.append(f'the estimated end {listing.estimated_end.isoformat()} is before {as_of.isoformat()}')
     if listing.framework:
         found.append(f'contract {contract.id}: {FRAMEWORK_NOTE}')
+    if any(map(is_works, contract.types or [])):
+        found.append(f'contract {contract.id} is a public works contract')
+    if has_status(contract, Filters.excluded_statuses):
+        found.append(f'contract {contract.id} has the status {_one_line(contract.status or "")}')
     return tuple(found)
 
 

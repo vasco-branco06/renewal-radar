@@ -46,6 +46,7 @@ _FRAMEWORK_ARTICLE = re.compile(
 
 _WORD_START = r'(?<![^\W_])'
 _WORD_END = r'(?![^\W_])'
+_NINE_DIGITS = re.compile(r'[0-9]{9}')
 
 
 @dataclass(frozen=True)
@@ -211,11 +212,14 @@ def matches_nuts(contract: Contract, prefixes: Sequence[str]) -> bool:
     return any(_value(buyer, 'NUTsCod').upper().startswith(wanted) for buyer in contract.buyers or [])
 
 
+def has_status(contract: Contract, statuses: Sequence[str]) -> bool:
+    return (contract.status or '').strip().casefold() in {status.casefold() for status in statuses}
+
+
 def is_eligible(contract: Contract, config: Config) -> bool:
     filters = config.filters
     estimated = estimate(contract)
     types = [kind.strip() for kind in contract.types or []]
-    excluded = {status.casefold() for status in filters.excluded_statuses}
     return (
         estimated is not None
         and estimated.deadline_days >= filters.min_deadline_days
@@ -224,7 +228,7 @@ def is_eligible(contract: Contract, config: Config) -> bool:
         and bool(types)
         and all(kind in filters.types for kind in types)
         and (filters.include_closed or not is_closed(contract))
-        and (contract.status or '').strip().casefold() not in excluded
+        and not has_status(contract, filters.excluded_statuses)
         and matches_cpv(contract, filters.cpv_prefixes)
         and matches_nuts(contract, filters.nuts_prefixes)
     )
@@ -292,21 +296,38 @@ def _folded_positions(text: str) -> tuple[str, list[int], list[int]]:
 
 def _occurrences(folded: str, name: str) -> Iterator[tuple[int, int]]:
     words = _fold(name).split()
-    if sum(character.isalnum() for word in words for character in word) < 3:
+    size = sum(character.isalnum() for word in words for character in word)
+    if not size:
         return
     wanted = re.escape(' '.join(words))
-    if len(words) == 1:
+    if len(words) == 1 or size < 3:
         wanted = f'{_WORD_START}{wanted}{_WORD_END}'
     for found in re.finditer(wanted, folded):
         yield found.span()
 
 
-def remove_names(text: str, names: Sequence[str], marker: str = HIDDEN_NAME) -> str:
-    if not names:
+def _nif_occurrences(folded: str, nif: str) -> Iterator[tuple[int, int]]:
+    if not _NINE_DIGITS.fullmatch(nif) or len(set(nif)) == 1:
+        return
+    unspaced = '[.]?'.join(nif)
+    spaced = rf'(?:(?<![0-9] )|(?<=[0-9]{{4}} )){"[ .]*".join(nif)}(?! [0-9]{{3}}(?![0-9]))'
+    wanted = rf'(?:{_WORD_START}pt[ .]*)?(?<![0-9])(?<![0-9]\.)(?:{unspaced}|{spaced})(?![0-9]|\.[0-9])'
+    for found in re.finditer(wanted, folded):
+        yield found.span()
+
+
+def remove_suppliers(text: str, hidden: Sequence[Record], marker: str) -> str:
+    if not hidden:
         return text
     folded, starts, ends = _folded_positions(text)
     spans = sorted(
-        (starts[first], ends[last - 1]) for name in names for first, last in _occurrences(folded, name)
+        (starts[first], ends[last - 1])
+        for record in hidden
+        for found in (
+            _occurrences(folded, _value(record, 'descEntContrato')),
+            _nif_occurrences(folded, normalise_nif(_value(record, 'nifEntContrato').replace('.', ''))),
+        )
+        for first, last in found
     )
     pieces: list[str] = []
     done = 0
@@ -318,12 +339,8 @@ def remove_names(text: str, names: Sequence[str], marker: str = HIDDEN_NAME) -> 
 
 
 def object_text(contract: Contract, suppliers: Sequence[Supplier], marker: str = HIDDEN_NAME) -> str:
-    hidden = [
-        _value(record, 'descEntContrato')
-        for record, supplier in zip(contract.suppliers or [], suppliers)
-        if supplier.hidden
-    ]
-    return remove_names(contract.object or '', hidden, marker)
+    hidden = [record for record, supplier in zip(contract.suppliers or [], suppliers) if supplier.hidden]
+    return remove_suppliers(contract.object or '', hidden, marker)
 
 
 def reasons_text(estimated: Estimate, window: ActionWindow | None, framework: bool) -> str:
