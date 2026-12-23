@@ -1,0 +1,11 @@
+__pycache__/
+*.db
+*.db-journal
+output/
+drafts/
+renewal-radar.toml
+do-not-contact.txt
+.venv/
+venv/
+env/
+.renewal-radar-*/
