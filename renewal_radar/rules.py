@@ -382,7 +382,7 @@ def _reads_as_initials(token: _Token, last: bool, given: bool) -> bool:
     if not token.initials:
         return False
     if token.text in _ALSO_INITIALS:
-        return not token.closing or (given and not last)
+        return not token.separated or not token.closing or (given and not last)
     return given and not token.closing
 
 

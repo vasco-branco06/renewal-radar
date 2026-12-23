@@ -113,6 +113,8 @@ PEOPLE_HIDDEN_IN_DOUBT = {
     '900001462': 'HERMÍNIA TESTE AG',
     '900001463': 'Quitéria Prates B. V.',
     '900001464': 'Deolinda Doo Prates',
+    '900001465': 'Zulmira Prates S. L. U.',
+    '900001466': 'Prates, Zulmira S. A. U.',
 }
 SHOWN_BY_UNAMBIGUOUS_FORM = {
     '900001471': 'Zorba S.A.',
@@ -123,6 +125,8 @@ SHOWN_BY_UNAMBIGUOUS_FORM = {
     '900001476': 'Zorba SL',
     '900001477': 'Zorba EPE',
     '900001478': 'Zorba E.P.E.',
+    '900001479': 'Zorba, S. L. U.',
+    '900001480': 'Zorba S.L.U.',
 }
 
 
