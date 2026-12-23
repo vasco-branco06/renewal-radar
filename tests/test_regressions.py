@@ -15,6 +15,29 @@ OBJECTS = {
     '900001223': ('\uff1d1+1', "'\uff1d1+1"),
     '900001224': ('Limpeza de edifícios', 'Limpeza de edifícios'),
 }
+ORGANISATIONS = {
+    '900001301': 'Aurora Inventada Partners L.P.',
+    '900001302': 'Bufete Imaginario SLP',
+    '900001303': 'Rede Fictícia A.I.S.B.L.',
+    '900001304': 'Officine Esempio Spa',
+    '900001305': 'Servicios Imaginarios SL Zona Norte',
+    '900001306': 'Musterwerk GbR',
+    '900001307': 'Eksempel Data A/S',
+    '900001308': 'Stichting Voorbeeld',
+    '900001309': 'Fundación Ejemplo Inventado',
+    '900001310': 'Associação Exemplo Fictício',
+    '900001311': 'Cooperativa Exemplo do Vale',
+    '900001312': 'Verein Beispiel Muster',
+}
+PEOPLE = {
+    '900001321': 'Maria de Sá',
+    '900001322': 'JOSÉ DE SA',
+    '900001323': 'Pedro de Sa Pinto',
+    '900001324': 'ANA LP',
+    '900001325': 'Rui L. P. Costa',
+    '900001326': 'Eva Maria Spa Lopes',
+    '900001327': 'Helena Inventada Moura',
+}
 
 
 class RegressionTests(RadarCase):
@@ -26,6 +49,9 @@ class RegressionTests(RadarCase):
             contract('900001212', adjudicatarios=[entity('000000000', COMPANY)]),
         ]
         records += [contract(number, objectoContrato=source) for number, (source, _) in OBJECTS.items()]
+        records += [
+            contract(number, adjudicatarios=[entity('-', name)]) for number, name in (ORGANISATIONS | PEOPLE).items()
+        ]
         return {2026: (records, [])}
 
     def test_framework_article_counts_without_the_words_acordo_quadro(self) -> None:
@@ -42,6 +68,22 @@ class RegressionTests(RadarCase):
                 self.assertEqual(expected, report.row(number)['supplier'])
                 self.assertIn(expected, report.html_row(number))
         self.assertNotIn(fold(PERSON), fold(report.visible))
+
+    def test_organisation_without_nif_is_shown_by_its_legal_form(self) -> None:
+        report = self.report()
+        for number, name in ORGANISATIONS.items():
+            with self.subTest(name=name):
+                self.assertEqual(name, report.row(number)['supplier'])
+                self.assertIn(name, report.html_row(number))
+                self.assertNotIn(HIDDEN, report.html_row(number))
+
+    def test_person_without_nif_is_hidden_when_the_name_resembles_a_legal_form(self) -> None:
+        report = self.report()
+        for number, name in PEOPLE.items():
+            with self.subTest(name=name):
+                self.assertEqual(HIDDEN, report.row(number)['supplier'])
+                self.assertIn(HIDDEN, report.html_row(number))
+                self.assertNotIn(fold(name), fold(report.visible))
 
     def test_disguised_formulas_get_an_apostrophe_in_the_csv(self) -> None:
         report = self.report()
