@@ -45,16 +45,22 @@ _FRAMEWORK_ARTICLE = re.compile(
 
 _WORD_START = r'(?<![^\W_])'
 _WORD_END = r'(?![^\W_])'
+_LEGAL_WORDS = (
+    'associacao associacio associacion asociacion asociacio association associazione associatie biedriba '
+    'fundacao fundacio fundacion fundazioa foundation fondation fondazione stichting stiftung verein vereniging '
+    'cooperativa cooperative consorcio consorci consortium consorzio gesellschaft aktiengesellschaft '
+    'sociedade sociedad societe societa society spolka społka'
+).split()
 _CLEAR_FORM = re.compile(
     _WORD_START
-    + r'(?:lda|l\.da|ld\.a|limitada|unipessoal|unipersonal|sociedade anonima|gmbh|mbh|llc|l\.l\.c|llp|ltd|ltda|limited'
+    + rf'(?:{"|".join(_LEGAL_WORDS)}|unlimited company'
+    + r'|lda|l\.da|ld\.a|limitada|unipessoal|unipersonal|gmbh|mbh|llc|l\.l\.c|llp|ltd|ltda|limited'
     + r'|inc|incorporated|corp|corporation|plc|srl|s\. ?r\. ?l|sarl|s\. ?a\. ?r\. ?l|s\.r\.o|pty|sgps|crl|c\.r\.l'
     + r'|eireli|e\.p\.e|epe|sp\. ?z ?o\. ?o|d\.o\.o|kft|aps'
     + r'|sasu|s\.a\.s\.u|eurl|e\.u\.r\.l|aisbl|a\.i\.s\.b\.l|asbl|a\.s\.b\.l|ivzw|vzw|v\.z\.w|bvba|b\.v\.b\.a|cvba'
     + r'|sprl|s\.p\.r\.l|sccl|s\.c\.c\.l|scrl|s\.c\.r\.l|scarl|s\.c\.a\.?r\.l|oyj|pllc|p\.l\.l\.c|eeig|kgaa|eood|nyrt'
-    + r'|slne|s\.l\.n\.e|s\.a\.p\.i|s\.a r\.l|societa\W? a r\.l|sa/nv|nv/sa|sp\. ?z\.o\.o|sp\.k|spolka z ograniczona'
-    + r'|społka z ograniczona|co\., ?lt|s\.coop|s\. coop\.|(?:soc|sdad)\.? ?coop|societa cooperativa|sociedad anonima'
-    + r'|societa per azioni|societe par actions simplifiee|sociedade de advogados|unipersonale|snc di|s\.a\.s\.? di)'
+    + r'|slne|s\.l\.n\.e|s\.a\.p\.i|s\.a r\.l|sa/nv|nv/sa|sp\. ?z\.o\.o|sp\.k|co\., ?lt|s\.coop|s\. coop\.'
+    + r'|(?:soc|sdad)\.? ?coop|unipersonale|snc di|s\.a\.s\.? di)'
     + _WORD_END
 )
 _LONG_DOTTED = r's\s*\.\s*a\s*\.\s*[sul]|s\s*\.\s*l\s*\.\s*[ulo]|s\s*\.\s*p\s*\.\s*a'

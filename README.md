@@ -193,9 +193,9 @@ Portal BASE lists the supplier of each contract. Some suppliers are natural pers
 A supplier is hidden when:
 
 - its tax number (NIF) starts with 1, 2 or 3, which are the numbers of persons; or
-- it has no valid NIF and its name does not have a company form, such as Lda, S.A., Unipessoal, or a similar foreign form.
+- it has no valid NIF and its name does not have a legal form of a company or organisation, such as Lda, S.A., Unipessoal, a similar foreign form, or a word such as Associação, Fundação, Foundation or Cooperativa.
 
-The rule can make mistakes in both directions. It can hide a company whose name has no company form, or whose form is short and easy to confuse with initials or a name. Sole trader forms, such as e.K. or e.U., do not count, because a sole trader is a person. Words such as Association or Foundation do not count either. It can show a person whose name looks like a company form. About 10% of suppliers have `-` as their NIF in the data.
+The rule can make mistakes in both directions. It can hide a company or organisation whose name has no legal form, or whose form is short and easy to confuse with initials or a name. Sole trader forms, such as e.K. or e.U., do not count, because a sole trader is a person. It can show a person whose name looks like it has a legal form. About 10% of suppliers have `-` as their NIF in the data.
 
 Only the exact full name is removed from the object text. A shorter or different form of the name can stay, so read the text before you share a report.
 
