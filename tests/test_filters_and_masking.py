@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from itertools import product
+
 from tests.support import (
     FRAMEWORK_NOTE, GOODS, HIDDEN, LEASING, SERVICES, WORKS, RadarCase, Record, contract, cpv, entity, fold, squeeze,
 )
@@ -133,24 +135,21 @@ class FrameworkTests(RadarCase):
                 self.assertNotIn(FRAMEWORK_NOTE, report.html_row(number))
 
 
-PEOPLE = {
-    '900001001': ('299990010', 'Helena Fictícia Marques'),
-    '900001002': ('-', 'Rui Inventado Teixeira'),
-    '900001003': ('-', 'Pedro de Sa Pinto'),
-    '900001004': ('-', 'Maria de Sá'),
-    '900001005': ('-', 'JOSÉ DE SA'),
-    '900001006': ('199990018', 'Carlota Imaginada Nunes'),
-    '900001007': ('399990011', 'Duarte Suposto Faria'),
-    '900001008': (' 299 990 028\t', 'Tomás Simulado Prates'),
-    '900001009': ('51234567', 'Olga Hipotética Serra'),
+HIDDEN_NIFS = (
+    '199990018', '299990010', ' 299 990 028\t', '399990011', '409990019', '459990012', '709990014', '809990016',
+    '909990018', '919990010', '999999990', '509990089', '51234567', '5123456789', '-', '',
+)
+HIDDEN_NAMES = ('Helena Fictícia Marques', 'Exemplo, Lda')
+HIDDEN_SUPPLIERS = {
+    str(900001001 + position): who for position, who in enumerate(product(HIDDEN_NIFS, HIDDEN_NAMES))
 }
-COMPANIES = {
-    '900001011': ('-', 'Exemplo, Lda'),
-    '900001012': ('-', 'Amostra Ibérica, S.A.'),
-    '900001013': ('-', 'Ficção Digital Unipessoal'),
-    '900001014': ('-', 'Muster Beispiel GmbH'),
-    '900001015': ('-', 'Sample Trading Ltd'),
-    '900001016': ('509990088', 'Associação Modelo'),
+SHOWN_SUPPLIERS = {
+    '900001041': ('509990088', 'Associação Modelo'),
+    '900001042': ('509990460', 'Rui Inventado Teixeira'),
+    '900001043': ('609990012', 'Amostra Ibérica, S.A.'),
+    '900001044': (' 609 990 012\t', 'Carlota Imaginada Nunes'),
+    '900001045': ('989990010', 'Ficção Digital Unipessoal'),
+    '900001046': ('989990010', 'Duarte Suposto Faria'),
 }
 UNMASKED = '[privacy]\nhide_natural_persons = false\n'
 
@@ -158,37 +157,45 @@ UNMASKED = '[privacy]\nhide_natural_persons = false\n'
 class MaskingTests(RadarCase):
     @classmethod
     def years(cls) -> dict[int, tuple[list[Record], list[Record]]]:
-        suppliers = PEOPLE | COMPANIES
+        suppliers = HIDDEN_SUPPLIERS | SHOWN_SUPPLIERS
         records = [contract(number, adjudicatarios=[entity(*who)]) for number, who in suppliers.items()]
         records[0]['objectoContrato'] = 'Prestação de serviços por HELENA FICTICIA MARQUES em regime de avença'
-        together = [entity('299990036', 'Vera Irreal Campos'), entity('-', 'Exemplo, Lda')]
-        records.append(contract('900001021', adjudicatarios=together))
+        together = [
+            entity('299990036', 'Vera Irreal Campos'),
+            entity('509990088', 'Tomás Simulado Prates'),
+            entity('-', 'Amostra Oculta, Lda'),
+        ]
+        records.append(contract('900001051', adjudicatarios=together))
         return {2026: (records, [])}
 
-    def test_t10_people_are_hidden_in_csv_and_html(self) -> None:
+    def test_t10_suppliers_without_an_organisation_nif_are_hidden_in_csv_and_html(self) -> None:
         report = self.report()
         visible = fold(report.visible)
-        for number, (nif, name) in PEOPLE.items():
-            with self.subTest(name=name):
+        for number, (nif, name) in HIDDEN_SUPPLIERS.items():
+            with self.subTest(nif=nif, name=name):
                 self.assertEqual(HIDDEN, report.row(number)['supplier'])
                 self.assertIn(HIDDEN, report.html_row(number))
                 self.assertNotIn(fold(name), visible)
-                if nif != '-':
+                if nif not in ('-', ''):
                     self.assertNotIn(nif.strip(), visible)
                     self.assertNotIn(''.join(nif.split()), visible)
 
-    def test_t10_companies_are_shown_in_csv_and_html(self) -> None:
+    def test_t10_suppliers_with_an_organisation_nif_are_shown_in_csv_and_html(self) -> None:
         report = self.report()
-        for number, (_, name) in COMPANIES.items():
-            with self.subTest(name=name):
+        for number, (nif, name) in SHOWN_SUPPLIERS.items():
+            with self.subTest(nif=nif, name=name):
                 self.assertEqual(name, report.row(number)['supplier'])
                 self.assertIn(name, report.html_row(number))
                 self.assertNotIn(HIDDEN, report.html_row(number))
 
-    def test_t10_only_the_person_is_hidden_among_several_suppliers(self) -> None:
+    def test_t10_only_suppliers_without_an_organisation_nif_are_hidden_among_several(self) -> None:
         report = self.report()
-        self.assertEqual('natural person (hidden) | Exemplo, Lda', report.row('900001021')['supplier'])
-        self.assertNotIn('vera irreal campos', fold(report.visible))
+        expected = f'{HIDDEN} | Tomás Simulado Prates | {HIDDEN}'
+        self.assertEqual(expected, report.row('900001051')['supplier'])
+        self.assertIn(expected, report.html_row('900001051'))
+        for name in ('Vera Irreal Campos', 'Amostra Oculta, Lda'):
+            with self.subTest(name=name):
+                self.assertNotIn(fold(name), fold(report.visible))
 
     def test_t10_hidden_name_is_removed_from_the_object(self) -> None:
         report = self.report()
@@ -196,22 +203,30 @@ class MaskingTests(RadarCase):
         self.assertEqual(expected, report.row('900001001')['object'])
         self.assertIn(expected, report.html_row('900001001'))
 
-    def test_t10_people_are_hidden_in_the_draft(self) -> None:
-        for number in ('900001001', '900001002', '900001003'):
-            nif, name = PEOPLE[number]
-            with self.subTest(name=name):
+    def test_t10_suppliers_without_an_organisation_nif_are_hidden_in_the_draft(self) -> None:
+        for number, (nif, name) in HIDDEN_SUPPLIERS.items():
+            with self.subTest(nif=nif, name=name):
                 completed, path = self.draft(number, f'draft-{number}.txt')
                 self.assert_ok(completed)
-                text = fold(squeeze(path.read_text(encoding='utf-8')))
-                self.assertNotIn(fold(name), text)
-                if nif != '-':
-                    self.assertNotIn(nif, text)
+                text = fold(path.read_text(encoding='utf-8'))
+                self.assertNotIn(fold(name), squeeze(text))
+                if nif not in ('-', ''):
+                    self.assertNotIn(''.join(nif.split()), ''.join(text.split()))
+
+    def test_t10_suppliers_with_an_organisation_nif_are_shown_in_the_draft(self) -> None:
+        for number, (nif, name) in SHOWN_SUPPLIERS.items():
+            with self.subTest(nif=nif, name=name):
+                completed, path = self.draft(number, f'draft-{number}.txt')
+                self.assert_ok(completed)
+                self.assertIn(name, squeeze(path.read_text(encoding='utf-8')))
 
     def test_t10_a_setting_turns_masking_off(self) -> None:
         report = self.report(settings=UNMASKED)
-        for number, (_, name) in (PEOPLE | COMPANIES).items():
-            with self.subTest(name=name):
+        for number, (nif, name) in (HIDDEN_SUPPLIERS | SHOWN_SUPPLIERS).items():
+            with self.subTest(nif=nif, name=name):
                 self.assertEqual(name, report.row(number)['supplier'])
                 self.assertIn(name, report.html_row(number))
         self.assertIn('HELENA FICTICIA MARQUES', report.row('900001001')['object'])
-        self.assertEqual('Vera Irreal Campos | Exemplo, Lda', report.row('900001021')['supplier'])
+        self.assertEqual(
+            'Vera Irreal Campos | Tomás Simulado Prates | Amostra Oculta, Lda', report.row('900001051')['supplier']
+        )
