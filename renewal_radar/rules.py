@@ -44,8 +44,9 @@ _FRAMEWORK_ARTICLE = re.compile(
     r'25[89](?![0-9]|\s*/\s*[0-9])'
 )
 
-_WORD_START = r'(?<![^\W_])'
-_WORD_END = r'(?![^\W_])'
+_LETTER = r'[^\W\d_AO]'
+_LETTER_OR_DIGIT = r'[^\W_AO]'
+_GAP = r'[ .\-\u2010-\u2015]*'
 _NINE_DIGITS = re.compile(r'[0-9]{9}')
 
 
@@ -283,6 +284,8 @@ def _folded_positions(text: str) -> tuple[str, list[int], list[int]]:
     ends: list[int] = []
     for position, character in enumerate(text):
         plain = ' ' if character.isspace() else _fold_character(character)
+        if character in 'ªº':
+            plain = plain.upper()
         if not plain or (plain == ' ' and folded and folded[-1] == ' '):
             if ends:
                 ends[-1] = position + 1
@@ -294,26 +297,21 @@ def _folded_positions(text: str) -> tuple[str, list[int], list[int]]:
     return ''.join(folded), starts, ends
 
 
-def _occurrences(folded: str, name: str) -> Iterator[tuple[int, int]]:
-    words = _fold(name).split()
-    size = sum(character.isalnum() for word in words for character in word)
-    if not size:
-        return
-    wanted = re.escape(' '.join(words))
-    if len(words) == 1 or size < 3:
-        wanted = f'{_WORD_START}{wanted}{_WORD_END}'
-    for found in re.finditer(wanted, folded):
-        yield found.span()
+def _name_pattern(name: str) -> str | None:
+    wanted = ' '.join(_fold(name).split())
+    if not any(map(str.isalnum, wanted)):
+        return None
+    edge = _LETTER if any(map(str.isalpha, wanted)) else _LETTER_OR_DIGIT
+    return f'(?<!{edge})(?i:{re.escape(wanted)})(?!{edge})'
 
 
-def _nif_occurrences(folded: str, nif: str) -> Iterator[tuple[int, int]]:
-    if not _NINE_DIGITS.fullmatch(nif) or len(set(nif)) == 1:
-        return
-    unspaced = '[.]?'.join(nif)
-    spaced = rf'(?:(?<![0-9] )|(?<=[0-9]{{4}} )){"[ .]*".join(nif)}(?! [0-9]{{3}}(?![0-9]))'
-    wanted = rf'(?:{_WORD_START}pt[ .]*)?(?<![0-9])(?<![0-9]\.)(?:{unspaced}|{spaced})(?![0-9]|\.[0-9])'
-    for found in re.finditer(wanted, folded):
-        yield found.span()
+def _identifier_pattern(identifier: str) -> str | None:
+    wanted = ''.join(filter(str.isalnum, _fold(identifier))).removeprefix('pt')
+    if len(wanted) < 5 or not any(map(str.isdigit, wanted)) or len(set(wanted)) == 1:
+        return None
+    edge = '[0-9]' if _NINE_DIGITS.fullmatch(wanted) else _LETTER_OR_DIGIT
+    body = _GAP.join(map(re.escape, wanted))
+    return f'(?:(?<!{_LETTER_OR_DIGIT})pt{_GAP}|(?<!{edge})){body}(?!{edge})'
 
 
 def remove_suppliers(text: str, hidden: Sequence[Record], marker: str) -> str:
@@ -321,13 +319,14 @@ def remove_suppliers(text: str, hidden: Sequence[Record], marker: str) -> str:
         return text
     folded, starts, ends = _folded_positions(text)
     spans = sorted(
-        (starts[first], ends[last - 1])
+        (starts[found.start()], ends[found.end() - 1])
         for record in hidden
-        for found in (
-            _occurrences(folded, _value(record, 'descEntContrato')),
-            _nif_occurrences(folded, normalise_nif(_value(record, 'nifEntContrato').replace('.', ''))),
+        for pattern in (
+            _name_pattern(_value(record, 'descEntContrato')),
+            _identifier_pattern(_value(record, 'nifEntContrato')),
         )
-        for first, last in found
+        if pattern
+        for found in re.finditer(pattern, folded)
     )
     pieces: list[str] = []
     done = 0

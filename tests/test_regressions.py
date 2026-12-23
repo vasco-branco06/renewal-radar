@@ -87,17 +87,34 @@ MASKED_OBJECTS = {
     '900001508': ('299990010', PERSON, 'Lote 3 299990010 2026', 'Lote 3 {} 2026'),
     '900001509': ('299990010', PERSON, 'Em 2026 299 990 010 12 meses', 'Em 2026 {} 12 meses'),
     '900001510': ('299990010', PERSON, 'Lote 3 299.990.010 100 horas', 'Lote 3 {} 100 horas'),
+    '900001511': ('299990010', PERSON, 'NIF 299 990 010 180 dias', 'NIF {} 180 dias'),
+    '900001512': ('299990010', PERSON, 'Lote 3 299 990 010', 'Lote 3 {}'),
+    '900001513': ('299990010', PERSON, 'NIF 299990010.2 turmas', 'NIF {}.2 turmas'),
+    '900001514': ('299990010', PERSON, '1.299990010', '1.{}'),
+    '900001515': ('299990010', PERSON, 'Aulas, NIF299-990-010', 'Aulas, NIF{}'),
+    '900001516': ('12345678Z', PERSON, 'Aulas, ref. 12345678z', 'Aulas, ref. {}'),
+    '900001517': ('ESB12345674', PERSON, 'Aulas (es b-12.345.674)', 'Aulas ({})'),
+    '900001518': ('B-1234 5674', PERSON, 'Aulas, n.\u00baB12345674', 'Aulas, n.\u00ba{}'),
+    '900001519': ('29999001', PERSON, 'Aulas, ref. 29999001', 'Aulas, ref. {}'),
+    '900001520': ('PT12345678Z', PERSON, 'Aulas, ref. PT 12345678Z', 'Aulas, ref. {}'),
+    '900001523': ('A1234', PERSON, 'Aulas, ref. a1234', 'Aulas, ref. {}'),
+    '900001524': ('-', 'Ana Sá', 'Mariana Sabugal, Ana Sabugal e Ana S\u00c1', 'Mariana Sabugal, Ana Sabugal e {}'),
+    '900001525': ('-', 'Ana Sá', '2Ana Sá3, (Ana Sá) e Dr.\u00aaAna Sá', '2{}3, ({}) e Dr.\u00aa{}'),
+    '900001526': ('-', 'Mª Sá', 'Aulas de M\u00aa Sá e Ma Sá', 'Aulas de {} e {}'),
     '900001521': ('299990010', 'Sá', 'Aulas de SÁ e Sá, no Sabugal, com Rosa', 'Aulas de {} e {}, no Sabugal, com Rosa'),
     '900001522': ('299990010', 'A. B', 'Aulas de A. B, sala A. Branca', 'Aulas de {}, sala A. Branca'),
 }
 KEPT_OBJECTS = {
-    '900001531': ('299990010', PERSON, 'Refs 1299990010, 2999900101 e 1299990010 5'),
-    '900001532': ('299990010', PERSON, 'Total 1 299 990 010 e 1.299.990.010'),
-    '900001533': ('299990010', PERSON, 'Total 299 990 010 000, 299.990.010.000 e 299990010.50'),
+    '900001531': ('299990010', PERSON, 'Refs 3299990010, 2999900101 e 3299 990 010'),
+    '900001532': ('12345678Z', PERSON, 'Refs 12345678ZA, A12345678Z e 012345678Z'),
+    '900001533': ('A123', PERSON, 'Aulas, ref. A123'),
     '900001534': ('-', PERSON, 'Aulas - NIF 299990010 - sala 0'),
     '900001535': ('', PERSON, 'Aulas, NIF 299990010, sala 0'),
-    '900001536': ('29999001', PERSON, 'Aulas, ref. 29999001'),
+    '900001536': ('n/a', PERSON, 'Aulas n/a, sala 0'),
     '900001537': ('999999999', PERSON, 'Aulas, ref. 999999999'),
+    '900001542': ('00000', PERSON, 'Aulas, ref. 00000'),
+    '900001543': ('ABCDEF', PERSON, 'Aulas, ref. ABCDEF'),
+    '900001544': ('-', '1', 'Aulas em 2100, sala B1'),
     '900001538': ('509990452', 'Atelier Imaginário Norte', 'Obra, NIF 509990452'),
     '900001539': ('-', '-', 'Aulas - sala 0. Fim'),
     '900001540': ('-', '.', 'Aulas - sala 0. Fim'),
@@ -229,14 +246,14 @@ class RegressionTests(RadarCase):
         text = self.draft_of(number, f'object-{abs(hash(settings))}', settings)
         self.assertIn(f'Objeto: {squeeze(draft)}', text.splitlines())
 
-    def test_hidden_nif_and_short_name_are_removed_from_the_object(self) -> None:
+    def test_hidden_identifier_and_name_are_removed_from_the_object(self) -> None:
         for number, (_, _, source, expected) in MASKED_OBJECTS.items():
             with self.subTest(source=source):
                 self.assert_object(
                     number, expected.replace('{}', '[hidden]'), expected.replace('{}', '[nome ocultado]')
                 )
 
-    def test_longer_numbers_placeholders_and_shown_nifs_stay_in_the_object(self) -> None:
+    def test_longer_words_placeholders_and_shown_nifs_stay_in_the_object(self) -> None:
         for number, (nif, name, source) in KEPT_OBJECTS.items():
             with self.subTest(nif=nif, name=name, source=source):
                 self.assert_object(number, source, source)
