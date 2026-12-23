@@ -10,7 +10,6 @@ from tests.support import (
     WORKS,
     RadarCase,
     Record,
-    base_link,
     contract,
     entity,
     fold,
@@ -267,21 +266,13 @@ class RegressionTests(RadarCase):
             with self.subTest(source=source):
                 self.assert_object(number, source, source, UNMASKED)
 
-    def test_report_page_says_to_confirm_the_contracting_entity(self) -> None:
-        page = unescape(self.report().html_text)
-        notes = page[page.index('<body>') : page.index('<table>')]
-        self.assertIn('confirm the contracting entity', notes)
-        self.assertNotIn('confirm the contracting entity', self.report().csv_text)
-
-    def test_draft_reminds_about_the_entity_and_warns_about_works_and_contracts_being_cancelled(self) -> None:
+    def test_draft_warns_about_works_and_contracts_being_cancelled(self) -> None:
         plain = self.draft_of('900001606', 'plain')
         for number, (_, expected) in WARNED_CONTRACTS.items():
             with self.subTest(number=number):
                 completed, path = self.draft(number, f'warned-{number}.txt')
                 self.assert_ok(completed)
-                *warnings, reminder = completed.stderr.splitlines() or ['']
-                self.assertIn('confirm the contracting entity', reminder)
-                self.assertTrue(reminder.endswith(base_link(number)), reminder)
+                warnings = completed.stderr.splitlines()
                 self.assertEqual(len(expected), len(warnings), warnings)
                 for part, warning in zip(expected, warnings):
                     self.assertTrue(warning.startswith(f'warning: contract {number} '), warning)

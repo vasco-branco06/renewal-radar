@@ -181,7 +181,6 @@ The day counts, 120 and 60, 180 and 120, 365 and 180, are the choice of this pro
 - The data on Portal BASE is published with a delay of about a week. The newest contracts may not be there yet.
 - The price is the price at signing. It does not include later changes.
 - The tool only sees the years you loaded. A contract from a year you did not load is not in the report.
-- The name of the contracting entity can differ from the one on the contract page. Several services can share one NIF, and the open data then uses one name for nearly all of them. Open the Portal BASE link and confirm the entity before you contact it.
 - Some contracts are under a framework agreement. Only the suppliers of that framework can compete for them. The report marks these contracts.
 - Before you send any message, check the opt-out list kept by the DGC for legal persons, under Lei 41/2004. Remove anyone on the list. This is your duty.
 - This is not legal advice.

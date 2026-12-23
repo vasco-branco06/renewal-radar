@@ -177,7 +177,6 @@ def _warnings(listing: Listing, contract: Contract, as_of: date) -> tuple[str, .
         found.append(f'contract {contract.id} is a public works contract')
     if has_status(contract, Filters.excluded_statuses):
         found.append(f'contract {contract.id} has the status {_one_line(contract.status or "")}')
-    found.append(f'confirm the contracting entity on the contract page before contacting it: {listing.link}')
     return tuple(found)
 
 

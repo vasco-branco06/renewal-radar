@@ -184,8 +184,6 @@ def html_text(listings: Sequence[Listing], as_of: date, all_open: bool) -> str:
         "<li>The day counts of the action windows are this tool's choice, not law.</li>",
         f'<li>{FRAMEWORK_NOTE}.</li>',
         '<li>Date confidence is low when a modification made the deadline shorter than the original one.</li>',
-        '<li>Several services can share one NIF and one name in the data, so open the Portal BASE link and '
-        'confirm the contracting entity before contacting it.</li>',
         '<li>Source: public Portal BASE data, which arrives with a delay.</li>',
         '</ul>',
         '<table>',
