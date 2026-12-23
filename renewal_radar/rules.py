@@ -52,8 +52,9 @@ _DISTINCTIVE = frozenset(
     'societa society spolka społka lda limitada unipessoal unipersonal unipersonale gmbh ggmbh mbh llc llp ltd ltda '
     'limited inc incorporated corp corporation plc srl sarl sro pty sgps crl eireli epe spzoo spk doo kft aps sasu '
     'eurl aisbl asbl ivzw vzw bvba cvba sprl sccl scrl scarl oyj pllc eeig kgaa eood nyrt slne sapi scoop srls jsa '
-    'ehf ets gbr ohg vof pte pvt'.split()
+    'ehf ets gbr ohg vof pte pvt sau slu slp sll'.split()
 )
+_ALSO_INITIALS = frozenset('sau slu slp sll'.split())
 _PHRASES = frozenset(
     (first, second)
     for first, second in (
@@ -62,11 +63,10 @@ _PHRASES = frozenset(
     )
 )
 _AMBIGUOUS = frozenset(
-    'sa sl bv nv ag ab as se lp sc slp spa kk ev ace uab sas sau slu sll slo sal kg oy ou ug dac aie asa cic scp sca '
-    'scs snc scl'.split()
+    'sa sl bv nv ag ab as se lp sc spa kk ev ace uab sas slo sal kg oy ou ug dac aie asa cic scp sca scs snc scl'.split()
 )
-_CLASSIC = frozenset('sa sl bv nv sas sau slu sll slo sal spa'.split())
-_NOT_IN_NAMES = frozenset('sl bv nv slu sll slo'.split())
+_CLASSIC = frozenset('sa sl bv nv sas slo sal spa'.split())
+_NOT_IN_NAMES = frozenset('sl bv nv slo'.split())
 _PAIRS = frozenset('lp sc kk ev kg spa'.split())
 _LOOKS_LIKE_A_NAME = frozenset('sa se ag ab ace ou'.split())
 _LEADING = frozenset('sa nv bv sas uab'.split())
@@ -316,8 +316,12 @@ class _Token:
     end: int
     spaced: bool = False
     separated: bool = False
-    closing: bool = False
+    follower: str = ''
     stopped: bool = False
+
+    @property
+    def closing(self) -> bool:
+        return not self.follower or _SEPARATOR_MARK.match(self.follower) is not None
 
     @property
     def raw(self) -> str:
@@ -368,17 +372,32 @@ def _tokens(name: str) -> list[_Token]:
         before = name[found[position - 1].end : token.start] if position else ''
         after = name[token.end :].lstrip('. ')
         separated = _SEPARATOR_MARK.search(before) is not None
-        closing = not after or _SEPARATOR_MARK.match(after) is not None
         stopped = name.startswith('.', token.end)
-        found[position] = replace(token, separated=separated, closing=closing, stopped=stopped)
+        found[position] = replace(token, separated=separated, follower=after[:1], stopped=stopped)
     return found
+
+
+def _reads_as_initials(token: _Token, last: bool, given: bool) -> bool:
+    if not token.initials:
+        return False
+    if token.text in _ALSO_INITIALS:
+        return not token.closing or (given and not last)
+    return given and not token.closing
+
+
+def _is_german_association(tokens: Sequence[_Token], position: int) -> bool:
+    token = tokens[position]
+    if token.pieces != ('E', 'V') or token.spaced or token.follower not in ('', '/', ','):
+        return False
+    listed = _GIVEN_NAMES | _SURNAMES
+    return sum(len(word.raw) > 1 and word.text not in listed for word in tokens[:position]) >= 2
 
 
 def _has_distinctive_form(name: str) -> bool:
     tokens = _tokens(name)
     given = any(token.text in _GIVEN_NAMES for token in tokens)
     for token in tokens:
-        if token.text in _DISTINCTIVE and not (given and token.initials and not token.closing):
+        if token.text in _DISTINCTIVE and not _reads_as_initials(token, token is tokens[-1], given):
             return True
     if any((first.text, second.text) in _PHRASES for first, second in zip(tokens, tokens[1:])):
         return True
@@ -437,6 +456,8 @@ def _earlier_form_counts(tokens: Sequence[_Token], position: int, words: frozens
 
 def _counts_as_form(tokens: Sequence[_Token], position: int, words: frozenset[str]) -> bool:
     token = tokens[position]
+    if _is_german_association(tokens, position):
+        return True
     if token.text not in _AMBIGUOUS or len(tokens) == 1 or _looks_personal(tokens, position, words):
         return False
     if token.closing:
