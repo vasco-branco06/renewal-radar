@@ -143,7 +143,7 @@ The settings live in a TOML file. The tool reads `renewal-radar.toml` in the pro
 
 - `[filters]` chooses which contracts count. The defaults are: goods, services and leasing of goods only; a deadline of at least 180 days; a price of at least 10 000 EUR; no closed contracts; no contracts with the status `Em Anulação`. You can filter by CPV code prefix and by NUTS code prefix.
 - `[[windows]]` sets the day counts of the action windows. See the next section.
-- `[privacy]` turns the hiding of private persons on or off. See Privacy.
+- `[privacy]` turns the hiding of suppliers without an organisation NIF on or off. See Privacy.
 - `[sender]` holds your name, company, e-mail and phone. The draft uses them.
 - `[draft]` names the do-not-contact file. The example names `do-not-contact.txt`, in the same folder as the settings file.
 
@@ -188,20 +188,13 @@ The day counts, 120 and 60, 180 and 120, 365 and 180, are the choice of this pro
 
 ## Privacy
 
-Portal BASE lists the supplier of each contract. Some suppliers are natural persons, not companies. By default, renewal-radar hides them. The report and the CSV file show `natural person (hidden)` instead of the name. A draft leaves the supplier out. If a hidden name appears in the object text, the report and the CSV show `[hidden]` in its place, and a draft shows `[nome ocultado]`. The checklist leaves out contracts with a hidden supplier.
+Portal BASE lists the supplier of each contract. By default, a supplier's name is shown only when its tax number (NIF) is a valid organisation NIF: the check digit is right and the number starts with 5, 6 or 98. The name is never used to decide.
 
-A supplier is hidden when:
+In every other case (another NIF, `-`, empty or malformed) the report and the CSV file show `supplier hidden (no organisation NIF)`. So companies without a Portuguese organisation NIF in the data, mostly foreign ones, are hidden too. This is correct behaviour, not a defect. A name that looks like a person's but has an organisation NIF is shown. This is also correct.
 
-- its tax number (NIF) starts with 1, 2, 3 or 45, which are the numbers of natural persons (45 is for non-residents); or
-- it has no valid NIF that belongs only to organisations (starting with 5, 6 or 98) and the tool does not recognise a company or organisation form in its name, such as Lda, S.A., Unipessoal, a similar foreign form like GmbH, or a word such as Associação, Fundação, Foundation or Cooperativa. The recognised forms are the ones in the tables of the tool, in `renewal_radar/rules.py`.
+The Portal BASE link of each contract still shows the supplier.
 
-The rule can make mistakes in both directions. In doubt the name is hidden. A company whose form is not in the tables, or whose form is short and easy to confuse with initials or a surname, is hidden. This is the intended behaviour, not a defect. Short forms that are also surnames or words, such as SA, SE, AS, AB, AG, OU, ACE or SPA, count only with dots (`S.A.`) or after a comma or a dash (`Example, SA`). So `EXAMPLE SA` without a tax number is hidden. Initials with spaces, such as `S. L.`, count only after a comma or a dash. Sole trader forms, such as e.K. or e.U., do not count, because a sole trader is a person.
-
-A natural person shown is a defect. Please report it, without putting the person's name or NIF in the report. A name alone cannot always tell. Without such a NIF, a person whose name contains a recognised form, for example someone registered as `Name, SA` or `Name Lda`, is shown. So read the names before you share a report. About 10% of suppliers have `-` as their NIF in the data.
-
-Only the exact full name is removed from the object text. A shorter or different form of the name can stay, so read the text before you share a report.
-
-Other tax numbers, such as those that start with 7, 8, 90 or 91, and the generic number 999999990, can belong to estates, co-owners or old sole traders. For these the tool looks at the name, as if there were no NIF. So some condominiums, funds and other bodies without a legal form in the name are also shown as `natural person (hidden)`.
+A draft leaves a hidden supplier out. The checklist leaves out contracts with a hidden supplier. A hidden full name in the object text becomes `[hidden]` in the report and the CSV file, and `[nome ocultado]` in a draft. Only the exact full name is removed. A shorter or different form can stay, so read the text before you share a report.
 
 To show all suppliers, set this in `renewal-radar.toml`:
 
