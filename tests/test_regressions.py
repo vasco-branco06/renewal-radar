@@ -28,6 +28,18 @@ ORGANISATIONS = {
     '900001310': 'Associação Exemplo Fictício',
     '900001311': 'Cooperativa Exemplo do Vale',
     '900001312': 'Verein Beispiel Muster',
+    '900001331': 'SA Zorba',
+    '900001332': 'Zorba bv',
+    '900001333': 'Zorba,sa',
+    '900001334': 'Zorba S/A',
+    '900001335': 'Zorba P.L.C.',
+    '900001336': 'Zorba G.m.b.H.',
+    '900001337': 'Zorba gGmbH',
+    '900001338': 'Zorba, s. r. o.',
+    '900001339': 'Zorba S.A. de C.V.',
+    '900001340': 'Zorba NV Generaal Straat',
+    '900001341': 'Agencia Zorba SAU SME',
+    '900001342': 'Joaquim Exemplo, S.A.',
 }
 PEOPLE = {
     '900001321': 'Maria de Sá',
@@ -37,6 +49,9 @@ PEOPLE = {
     '900001325': 'Rui L. P. Costa',
     '900001326': 'Eva Maria Spa Lopes',
     '900001327': 'Helena Inventada Moura',
+    '900001328': 'ZULMIRA INVENTADA A. B, PRATES',
+    '900001329': 'Ana S. L. Prates',
+    '900001330': 'Rui A. S., Prates',
 }
 
 
