@@ -112,10 +112,11 @@ def _entity_names(listing: Listing) -> list[str]:
 
 
 def _supplier_names(contract: Contract, config: Config) -> list[str]:
-    suppliers = suppliers_of(contract, config)
-    if any(supplier.hidden for supplier in suppliers):
-        return []
-    return [_one_line(supplier.shown) for supplier in suppliers if supplier.shown != NOT_STATED]
+    return [
+        _one_line(supplier.shown)
+        for supplier in suppliers_of(contract, config)
+        if not supplier.hidden and supplier.shown != NOT_STATED
+    ]
 
 
 def draft_text(listing: Listing, contract: Contract, config: Config, recipient: str | None) -> str:

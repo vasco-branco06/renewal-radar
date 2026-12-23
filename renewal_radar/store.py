@@ -5,7 +5,6 @@ import json
 import math
 import os
 import pickle
-import re
 import sqlite3
 import tempfile
 import zipfile

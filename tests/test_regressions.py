@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from html import unescape
 
-from tests.support import FRAMEWORK_NOTE, HIDDEN, RadarCase, Record, contract, entity, fold, squeeze
+from tests.support import FRAMEWORK_NOTE, HIDDEN, SENDER, RadarCase, Record, contract, entity, fold, squeeze
 
 PROCEDURES = {
     '900001201': ('Ao abrigo do art.º 259.º', 'yes'),
@@ -50,6 +50,18 @@ SHOWN_BY_ORGANISATION_NIF = {
     '900001442': ('609990012', 'Miradouro Inventado das Marés'),
     '900001443': ('989990010', 'Farol Imaginário Boreal'),
 }
+SEVERAL_SUPPLIERS = {
+    '900001451': (
+        ('-', 'Orlando Inventado Peixoto'),
+        ('509990452', 'Tipografia Fictícia Nascente'),
+        ('259990018', 'Madalena Suposta Arruda'),
+        ('609990012', 'Serralharia Imaginária Poente'),
+    ),
+    '900001452': (
+        ('259990018', 'Madalena Suposta Arruda'),
+        ('509990452', 'Tipografia Fictícia Nascente'),
+    ),
+}
 
 
 class RegressionTests(RadarCase):
@@ -68,7 +80,19 @@ class RegressionTests(RadarCase):
             contract(number, adjudicatarios=[entity(nif, name)], objectoContrato=f'Serviços prestados por {name}')
             for number, (nif, name) in suppliers.items()
         ]
+        records += [
+            contract(number, adjudicatarios=[entity(nif, name) for nif, name in several])
+            for number, several in SEVERAL_SUPPLIERS.items()
+        ]
         return {2026: (records, [])}
+
+    def draft_of(self, number: str, label: str, settings: str = SENDER) -> str:
+        completed, path = self.draft(number, f'{label}-{number}.txt', settings=settings)
+        self.assert_ok(completed)
+        return path.read_text(encoding='utf-8')
+
+    def supplier_lines(self, text: str) -> list[str]:
+        return [line for line in text.splitlines() if line.startswith('Adjudicatári')]
 
     def assert_hidden(self, suppliers: dict[str, tuple[str, str]]) -> None:
         report = self.report()
@@ -110,6 +134,30 @@ class RegressionTests(RadarCase):
                 self.assertEqual(name, report.row(number)['supplier'])
                 self.assertIn(name, report.html_row(number))
                 self.assertNotIn(HIDDEN, report.html_row(number))
+
+    def test_draft_with_several_suppliers_leaves_out_only_the_hidden_ones(self) -> None:
+        expected = {
+            '900001451': 'Adjudicatários: Tipografia Fictícia Nascente e Serralharia Imaginária Poente',
+            '900001452': 'Adjudicatário: Tipografia Fictícia Nascente',
+        }
+        for number, line in expected.items():
+            with self.subTest(number=number):
+                text = self.draft_of(number, 'masked')
+                self.assertEqual([line], self.supplier_lines(text))
+                self.assertNotIn(HIDDEN, text)
+                for nif, name in SEVERAL_SUPPLIERS[number]:
+                    if nif in ('-', '259990018'):
+                        self.assertNotIn(fold(name), fold(squeeze(text)))
+
+    def test_draft_with_masking_off_names_every_supplier(self) -> None:
+        text = self.draft_of('900001451', 'unmasked', SENDER + '[privacy]\nhide_natural_persons = false\n')
+        self.assertEqual(
+            [
+                'Adjudicatários: Orlando Inventado Peixoto, Tipografia Fictícia Nascente, '
+                'Madalena Suposta Arruda e Serralharia Imaginária Poente'
+            ],
+            self.supplier_lines(text),
+        )
 
     def test_disguised_formulas_get_an_apostrophe_in_the_csv(self) -> None:
         report = self.report()
