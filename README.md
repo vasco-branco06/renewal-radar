@@ -83,7 +83,7 @@ All commands start with `python3 -m renewal_radar` on Linux and macOS, or `py -m
 
 ### fetch
 
-Loads the data into a local database file, `renewal-radar.db`. It downloads five years of data: the contract files and the modification files for each year. The download is about 325 MB. Loading takes one to two minutes once the files are downloaded. The database takes about 1 GB of disk space.
+Loads the data into a local database file, `renewal-radar.db`. It downloads five years of data: the contract files and the modification files for each year. The download is about 350 MB. Loading takes one to two minutes once the files are downloaded. The database takes about 1 GB of disk space.
 
 Running `fetch` again does not add the same contracts twice.
 

@@ -5,6 +5,7 @@ import html
 import io
 import os
 import secrets
+import unicodedata
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -19,8 +20,9 @@ from renewal_radar.rules import (
 )
 from renewal_radar.store import RadarError
 
-_FORMULA_STARTS = ('=', '+', '-', '@')
+_FORMULA_STARTS = ('=', '+', '-', '@', '\uff1d', '\uff0b', '\uff0d', '\uff20')
 _CONTROL_STARTS = ('\t', '\r')
+_INVISIBLE_CATEGORIES = ('Cc', 'Cf')
 
 _HEADINGS = (
     'Contracting entity',
@@ -81,8 +83,15 @@ def write_atomically(path: Path, text: str, encoding: str = 'utf-8') -> None:
         raise RadarError(f'cannot write {path}: {error.strerror or error}') from None
 
 
+def _from_first_visible(cell: str) -> str:
+    for position, character in enumerate(cell):
+        if not (character.isspace() or unicodedata.category(character) in _INVISIBLE_CATEGORIES):
+            return cell[position:]
+    return ''
+
+
 def guard_formula(cell: str) -> str:
-    if cell.startswith(_CONTROL_STARTS) or cell.lstrip().startswith(_FORMULA_STARTS):
+    if cell.startswith(_CONTROL_STARTS) or _from_first_visible(cell).startswith(_FORMULA_STARTS):
         return "'" + cell
     return cell
 

@@ -36,7 +36,12 @@ CSV_COLUMNS = (
 )
 
 _ISO_DATE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
-_FRAMEWORK_ARTICLE = re.compile(r'\b25[89]\b')
+_FRAMEWORK_ARTICLE = re.compile(
+    r'\bart(?:igos?|s?(?:\s*\.)?(?:\s*os?\b)?(?:\s*\.)?)'
+    r'\s*(?:n\s*\.\s*os?\s*)?'
+    r'(?:[0-9]+(?:\s*\.\s*o\b)?(?:\s*-\s*[a-z]\b)?\s*(?:,|e\b|a\b|ou\b)\s*)*'
+    r'25[89](?![0-9]|\s*/\s*[0-9])'
+)
 
 _WORD_START = r'(?<![^\W_])'
 _WORD_END = r'(?![^\W_])'
@@ -258,9 +263,7 @@ def is_eligible(contract: Contract, config: Config) -> bool:
 def is_framework(contract: Contract) -> bool:
     if (contract.framework_no or '').strip():
         return True
-    procedure = _fold(contract.procedure or '')
-    agreement = 'acordo-quadro' in procedure or 'acordo quadro' in procedure
-    return agreement and _FRAMEWORK_ARTICLE.search(procedure) is not None
+    return _FRAMEWORK_ARTICLE.search(_fold(contract.procedure or '')) is not None
 
 
 def _value(record: Record, key: str) -> str:
@@ -280,6 +283,8 @@ def _fold(text: str) -> str:
 
 def is_valid_nif(nif: str) -> bool:
     if len(nif) != 9 or not (nif.isascii() and nif.isdigit()):
+        return False
+    if nif.startswith('0') or (nif.startswith('4') and not nif.startswith('45')):
         return False
     total = sum(int(digit) * weight for digit, weight in zip(nif, range(9, 1, -1)))
     check = 11 - total % 11
