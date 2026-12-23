@@ -49,18 +49,35 @@ _CLEAR_FORM = re.compile(
     _WORD_START
     + r'(?:lda|l\.da|ld\.a|limitada|unipessoal|unipersonal|sociedade anonima|gmbh|mbh|llc|l\.l\.c|llp|ltd|ltda|limited'
     + r'|inc|incorporated|corp|corporation|plc|srl|s\. ?r\. ?l|sarl|s\. ?a\. ?r\. ?l|s\.r\.o|pty|sgps|crl|c\.r\.l'
-    + r'|eireli|e\.p\.e|epe|sp\. ?z ?o\. ?o|d\.o\.o|kft|aps)'
+    + r'|eireli|e\.p\.e|epe|sp\. ?z ?o\. ?o|d\.o\.o|kft|aps'
+    + r'|sasu|s\.a\.s\.u|eurl|e\.u\.r\.l|aisbl|a\.i\.s\.b\.l|asbl|a\.s\.b\.l|ivzw|vzw|v\.z\.w|bvba|b\.v\.b\.a|cvba'
+    + r'|sprl|s\.p\.r\.l|sccl|s\.c\.c\.l|scrl|s\.c\.r\.l|scarl|s\.c\.a\.?r\.l|oyj|pllc|p\.l\.l\.c|eeig|kgaa|eood|nyrt'
+    + r'|slne|s\.l\.n\.e|s\.a\.p\.i|s\.a r\.l|societa\W? a r\.l|sa/nv|nv/sa|sp\. ?z\.o\.o|sp\.k|spolka z ograniczona'
+    + r'|społka z ograniczona|co\., ?lt|s\.coop|s\. coop\.|(?:soc|sdad)\.? ?coop|societa cooperativa|sociedad anonima'
+    + r'|societa per azioni|societe par actions simplifiee|sociedade de advogados|unipersonale|snc di|s\.a\.s\.? di)'
     + _WORD_END
 )
 _LONG_DOTTED = r's\s*\.\s*a\s*\.\s*[sul]|s\s*\.\s*l\s*\.\s*[ulo]|s\s*\.\s*p\s*\.\s*a'
 _SHORT_DOTTED = r's\s*\.\s*[ale]|b\s*\.\s*v|n\s*\.\s*v|a\s*\.\s*[gsb]'
 _DOTTED_FORM = re.compile(f'{_WORD_START}(?:{_LONG_DOTTED}|{_SHORT_DOTTED}){_WORD_END}', re.IGNORECASE)
 _LONG_DOTTED_FIRST = re.compile(f'(?:{_LONG_DOTTED}){_WORD_END}', re.IGNORECASE)
-_LEADING_FORM = re.compile(r'SAS\s+\S')
+_LEADING_FORM = re.compile(r'(?:SAS|UAB)\s+\S')
 _AFTER_FORM = re.compile(r'\.?\s*(?:$|[,;(/\-–—])')
 _SHORT_FORM = r'(?:SA|SAS|SAU|SL|SLU|SLL|BV|NV|AG|AB|AS|SE|SPA|SpA|KG|OY|Oy)'
 _SEPARATED_FORM = re.compile(rf'[,\-–—]\s*{_SHORT_FORM}(?=\.?\s*(?:$|[,;(\-–—]))')
 _LAST_FORM = re.compile(rf'([^\s.,]+)[\s.]+({_SHORT_FORM})$')
+_PAIR_FORM = r'LP|SC|KK|eV|(?i:l\.p|s\.c|e\.v|k\.k|k\.g)'
+_LONGER_FORM = (
+    r'SLP|SLL|SCP|SCA|SCS|SNC|SCL|SCoop|SCOOP|Sl|sl|Sas|SaS|Spa|spa|UAB|OU|OÜ|Oü|GbR|GBR|OHG|DAC|ACE|AIE|PTE|Pte'
+    r'|PVT|Pvt|ASA|EHF|DOO|Doo|SRO|VOF|CIC|ETS|A/S|a/s'
+    r'|(?i:s\.l\.p|s\.l\.l|s\.c\.p|s\.c\.a|s\.c\.s|s\.n\.c|s\.c\.l|g\.b\.r|o\.h\.g|d\.a\.c|a\.c\.e|a\.i\.e|v\.o\.f)'
+)
+_GUARDED_FORM = re.compile(
+    rf'(?<![^\s,\-–—])(?:(?P<pair>{_PAIR_FORM})|{_LONGER_FORM})(?=\.?\s*(?:$|[,;(/\-–—]))'
+)
+_PARTNERS_FORM = re.compile(r'&.*,\s*P\.\s?C$')
+_INTERIOR_SL = re.compile(r'(?<![^\s,])(?:SL|Sl|S\.L\.?)(?=[\s\-–—])')
+_TRADE_WORDS = frozenset('centro comunicaciones ensayos ingenieria laboral servicios sistemas soluciones'.split())
 _DECORATION = re.compile(
     r'(?:\([^()]*\)?'
     r'|[\s,\-–—]+(?:sucursal|suc\.)(?![^\W\d_]).*'
@@ -75,6 +92,11 @@ _GIVEN_NAMES = frozenset(
     'marco margarida maria mario marisa marta miguel monica nelson nuno patricia paula paulo pedro rafael raquel '
     'ricardo rita roberto rodrigo rosa rui sandra sara sergio silvia sofia sonia susana tania teresa tiago vanessa '
     'vera vitor'.split()
+)
+_SURNAMES = frozenset(
+    'almeida alves antunes cardoso carvalho coelho correia costa cruz cunha fernandes ferreira fonseca gomes goncalves '
+    'lopes machado marques martins matos mendes monteiro moreira neves nunes oliveira pereira pinto pires ramos reis '
+    'ribeiro rocha rodrigues santos silva simoes soares sousa teixeira vieira'.split()
 )
 
 
@@ -315,6 +337,35 @@ def _ends_in_short_form(name: str) -> bool:
     return form != 'SA' or _fold(name.split()[0]) not in _GIVEN_NAMES
 
 
+def _words(name: str) -> frozenset[str]:
+    return frozenset(re.findall(r'[^\W\d_]+', _fold(name)))
+
+
+def _follows_name(before: str, pair: bool) -> bool:
+    words = before.rstrip(' ,-–—').split()
+    if not words or _fold(words[-1]) in _PARTICLES:
+        return False
+    return not pair or len(words[-1].rstrip('.')) > 1
+
+
+def _has_guarded_form(name: str) -> bool:
+    words = _words(name)
+    if words & _GIVEN_NAMES:
+        return False
+    for found in _GUARDED_FORM.finditer(name):
+        pair = found['pair'] is not None or found[0].casefold() == 'spa'
+        if _follows_name(name[: found.start()], pair) and not (pair and words & _SURNAMES):
+            return True
+    return False
+
+
+def _has_interior_sl(name: str) -> bool:
+    words = _words(name)
+    if words & _GIVEN_NAMES or not words & _TRADE_WORDS:
+        return False
+    return any(_follows_name(name[: found.start()], False) for found in _INTERIOR_SL.finditer(name))
+
+
 def has_company_form(name: str) -> bool:
     name = unicodedata.normalize('NFC', ' '.join(name.split()))
     if _CLEAR_FORM.search(_fold(name)):
@@ -322,7 +373,9 @@ def has_company_form(name: str) -> bool:
     core = _without_decoration(name)
     if _LEADING_FORM.match(core):
         return True
-    return _has_dotted_form(core) or _SEPARATED_FORM.search(core) is not None or _ends_in_short_form(core)
+    if _has_dotted_form(core) or _SEPARATED_FORM.search(core) is not None or _ends_in_short_form(core):
+        return True
+    return _has_guarded_form(core) or _has_interior_sl(core) or _PARTNERS_FORM.search(core) is not None
 
 
 def is_natural_person(nif: str | None, name: str) -> bool:
