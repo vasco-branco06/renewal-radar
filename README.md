@@ -193,15 +193,15 @@ Portal BASE lists the supplier of each contract. Some suppliers are natural pers
 A supplier is hidden when:
 
 - its tax number (NIF) starts with 1, 2, 3 or 45, which are the numbers of natural persons (45 is for non-residents); or
-- it has no valid NIF and the tool does not recognise a company or organisation form in its name, such as Lda, S.A., Unipessoal, a similar foreign form like GmbH, or a word such as Associação, Fundação, Foundation or Cooperativa. The recognised forms are the ones in the tables of the tool, in `renewal_radar/rules.py`.
+- it has no valid NIF that belongs only to organisations (starting with 5, 6 or 98) and the tool does not recognise a company or organisation form in its name, such as Lda, S.A., Unipessoal, a similar foreign form like GmbH, or a word such as Associação, Fundação, Foundation or Cooperativa. The recognised forms are the ones in the tables of the tool, in `renewal_radar/rules.py`.
 
 The rule can make mistakes in both directions. In doubt the name is hidden. A company whose form is not in the tables, or whose form is short and easy to confuse with initials or a surname, is hidden. This is the intended behaviour, not a defect. Sole trader forms, such as e.K. or e.U., do not count, because a sole trader is a person.
 
-A natural person shown is a defect. Please report it, without putting the person's name or NIF in the report. A name alone cannot always tell. With no valid NIF, a person whose name ends like a company form, for example a surname written `SA` in capitals at the end, can still be shown. So read the names before you share a report. About 10% of suppliers have `-` as their NIF in the data.
+A natural person shown is a defect. Please report it, without putting the person's name or NIF in the report. A name alone cannot always tell. Without such a NIF, a person whose name ends like a company form, for example a surname written `SA` in capitals at the end, can still be shown. So read the names before you share a report. About 10% of suppliers have `-` as their NIF in the data.
 
 Only the exact full name is removed from the object text. A shorter or different form of the name can stay, so read the text before you share a report.
 
-Some special tax numbers, for example those that start with 7, can belong to estates or other cases that involve persons. These are shown.
+Other tax numbers, such as those that start with 7, 8, 90 or 91, and the generic number 999999990, can belong to estates, co-owners or old sole traders. For these the tool looks at the name, as if there were no NIF. So some condominiums, funds and other bodies without a legal form in the name are also shown as `natural person (hidden)`.
 
 To show all suppliers, set this in `renewal-radar.toml`:
 
