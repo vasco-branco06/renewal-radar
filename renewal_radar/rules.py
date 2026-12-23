@@ -13,6 +13,7 @@ from renewal_radar.store import Contract, Record, iter_candidates
 
 HIDDEN_SUPPLIER = 'natural person (hidden)'
 HIDDEN_NAME = '[hidden]'
+ORGANISATION_NIF_PREFIXES = ('5', '6', '98')
 NOT_STATED = 'not stated'
 SEPARATOR = ' | '
 FRAMEWORK_NOTE = 'Framework agreement: only framework suppliers can compete'
@@ -302,8 +303,6 @@ def _fold(text: str) -> str:
 def is_valid_nif(nif: str) -> bool:
     if len(nif) != 9 or not (nif.isascii() and nif.isdigit()):
         return False
-    if nif.startswith('0') or (nif.startswith('4') and not nif.startswith('45')):
-        return False
     total = sum(int(digit) * weight for digit, weight in zip(nif, range(9, 1, -1)))
     check = 11 - total % 11
     return int(nif[8]) == (0 if check >= 10 else check)
@@ -478,11 +477,15 @@ def has_company_form(name: str) -> bool:
     return _PARTNERS_FORM.search(core) is not None
 
 
+def is_organisation_nif(nif: str) -> bool:
+    return nif.startswith(ORGANISATION_NIF_PREFIXES) and is_valid_nif(nif)
+
+
 def is_natural_person(nif: str | None, name: str) -> bool:
     number = normalise_nif(nif or '')
     if number.startswith(('1', '2', '3', '45')):
         return True
-    return not is_valid_nif(number) and not has_company_form(name)
+    return not is_organisation_nif(number) and not has_company_form(name)
 
 
 def suppliers_of(contract: Contract, config: Config) -> tuple[Supplier, ...]:

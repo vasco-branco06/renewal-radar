@@ -71,6 +71,31 @@ SHOWN_BY_NIF = {
     '900001414': ('449990010', 'Armazém Simulado Nascente, S.A.'),
     '900001415': ('469990015', 'Viveiro Suposto Central, Lda'),
 }
+HIDDEN_BY_NIF_SERIES = {
+    '900001421': ('709990014', 'Leopoldina Inventada Tavares'),
+    '900001422': ('719990017', 'Hermínio Fictício Barroso'),
+    '900001423': ('749990015', 'Celestina Imaginária Pacheco'),
+    '900001424': ('809990016', 'Anselmo Suposto Vilar'),
+    '900001425': ('819990019', 'Domitília Simulada Queirós'),
+    '900001426': ('909990018', 'Eleutério Hipotético Neves'),
+    '900001427': ('919990010', 'Gertrudes Inventada Salgado'),
+    '900001428': ('999999990', 'Firmino Imaginário Castanho'),
+}
+SHOWN_BY_FORM = {
+    '900001431': ('709990014', 'Moagem Inventada Serrana, Lda'),
+    '900001432': ('719990025', 'Tipografia Fictícia Ribeirinha, S.A.'),
+    '900001433': ('749990015', 'Associação Imaginária do Planalto'),
+    '900001434': ('809990024', 'Carpintaria Suposta do Cais, Lda'),
+    '900001435': ('819990019', 'Cerâmica Simulada do Monte, S.A.'),
+    '900001436': ('909990026', 'Associação Hipotética da Lezíria'),
+    '900001437': ('919990010', 'Padaria Inventada da Praça, Lda'),
+    '900001438': ('999999990', 'Transportes Imaginários do Litoral, S.A.'),
+}
+SHOWN_BY_ORGANISATION_NIF = {
+    '900001441': ('509990460', 'Estaleiro Fictício Atlântico'),
+    '900001442': ('609990012', 'Miradouro Inventado das Marés'),
+    '900001443': ('989990010', 'Farol Imaginário Boreal'),
+}
 
 
 class RegressionTests(RadarCase):
@@ -88,6 +113,10 @@ class RegressionTests(RadarCase):
         records += [
             contract(number, adjudicatarios=[entity(nif, name)], objectoContrato=f'Serviços prestados por {name}')
             for number, (nif, name) in (HIDDEN_BY_NIF_45 | SHOWN_BY_NIF).items()
+        ]
+        records += [
+            contract(number, adjudicatarios=[entity(nif, name)], objectoContrato=f'Serviços prestados por {name}')
+            for number, (nif, name) in (HIDDEN_BY_NIF_SERIES | SHOWN_BY_FORM | SHOWN_BY_ORGANISATION_NIF).items()
         ]
         return {2026: (records, [])}
 
@@ -151,6 +180,48 @@ class RegressionTests(RadarCase):
     def test_valid_nif_starting_with_5_or_another_4_is_shown_by_name(self) -> None:
         report = self.report()
         for number, (nif, name) in SHOWN_BY_NIF.items():
+            with self.subTest(nif=nif, name=name):
+                self.assertEqual(name, report.row(number)['supplier'])
+                self.assertIn(name, report.html_row(number))
+                self.assertNotIn(HIDDEN, report.html_row(number))
+
+    def test_person_with_a_nif_series_shared_with_people_is_hidden_in_the_csv(self) -> None:
+        report = self.report()
+        for number, (nif, name) in HIDDEN_BY_NIF_SERIES.items():
+            with self.subTest(nif=nif, name=name):
+                self.assertEqual(HIDDEN, report.row(number)['supplier'])
+                self.assertNotIn(fold(name), fold(report.csv_text))
+                self.assertNotIn(nif, ''.join(report.csv_text.split()))
+
+    def test_person_with_a_nif_series_shared_with_people_is_hidden_in_the_html(self) -> None:
+        report = self.report()
+        page = unescape(report.html_text)
+        for number, (nif, name) in HIDDEN_BY_NIF_SERIES.items():
+            with self.subTest(nif=nif, name=name):
+                self.assertIn(HIDDEN, report.html_row(number))
+                self.assertNotIn(fold(name), fold(page))
+                self.assertNotIn(nif, ''.join(page.split()))
+
+    def test_person_with_a_nif_series_shared_with_people_is_hidden_in_the_draft(self) -> None:
+        for number, (nif, name) in HIDDEN_BY_NIF_SERIES.items():
+            with self.subTest(nif=nif, name=name):
+                completed, path = self.draft(number, f'draft-{number}.txt')
+                self.assert_ok(completed)
+                text = path.read_text(encoding='utf-8')
+                self.assertNotIn(fold(name), fold(squeeze(text)))
+                self.assertNotIn(nif, ''.join(text.split()))
+
+    def test_nif_series_shared_with_people_is_shown_by_name_when_the_name_has_a_form(self) -> None:
+        report = self.report()
+        for number, (nif, name) in SHOWN_BY_FORM.items():
+            with self.subTest(nif=nif, name=name):
+                self.assertEqual(name, report.row(number)['supplier'])
+                self.assertIn(name, report.html_row(number))
+                self.assertNotIn(HIDDEN, report.html_row(number))
+
+    def test_valid_nif_starting_with_5_6_or_98_is_shown_by_name_without_a_form(self) -> None:
+        report = self.report()
+        for number, (nif, name) in SHOWN_BY_ORGANISATION_NIF.items():
             with self.subTest(nif=nif, name=name):
                 self.assertEqual(name, report.row(number)['supplier'])
                 self.assertIn(name, report.html_row(number))
