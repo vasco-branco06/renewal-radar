@@ -299,8 +299,11 @@ def _folded_positions(text: str) -> tuple[str, list[int], list[int]]:
 
 def _name_pattern(name: str) -> str | None:
     wanted = ' '.join(_fold(name).split())
-    if not any(map(str.isalnum, wanted)):
+    words = sum(any(map(str.isalnum, word)) for word in wanted.split())
+    if not words:
         return None
+    if words > 2:
+        return f'(?i:{re.escape(wanted)})'
     edge = _LETTER if any(map(str.isalpha, wanted)) else _LETTER_OR_DIGIT
     return f'(?<!{edge})(?i:{re.escape(wanted)})(?!{edge})'
 

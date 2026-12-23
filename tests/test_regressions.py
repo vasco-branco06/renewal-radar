@@ -101,6 +101,9 @@ MASKED_OBJECTS = {
     '900001524': ('-', 'Ana Sá', 'Mariana Sabugal, Ana Sabugal e Ana S\u00c1', 'Mariana Sabugal, Ana Sabugal e {}'),
     '900001525': ('-', 'Ana Sá', '2Ana Sá3, (Ana Sá) e Dr.\u00aaAna Sá', '2{}3, ({}) e Dr.\u00aa{}'),
     '900001526': ('-', 'Mª Sá', 'Aulas de M\u00aa Sá e Ma Sá', 'Aulas de {} e {}'),
+    '900001527': ('-', PERSON, f'Aulas por {PERSON}s, sala 2', 'Aulas por {}s, sala 2'),
+    '900001528': ('-', 'Ilda Inventada de Moura', 'Aulas porIlda Inventada de Moura', 'Aulas por{}'),
+    '900001529': ('-', 'Ana - Sá', 'Mariana - Sabugal e Ana - Sá', 'Mariana - Sabugal e {}'),
     '900001521': ('299990010', 'Sá', 'Aulas de SÁ e Sá, no Sabugal, com Rosa', 'Aulas de {} e {}, no Sabugal, com Rosa'),
     '900001522': ('299990010', 'A. B', 'Aulas de A. B, sala A. Branca', 'Aulas de {}, sala A. Branca'),
 }
