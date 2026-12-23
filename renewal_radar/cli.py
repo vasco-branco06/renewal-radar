@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from io import TextIOWrapper
 from pathlib import Path
 
+from renewal_radar.config import load_config
 from renewal_radar.fetch import DEFAULT_API_URL, Network, fetch
 from renewal_radar.store import RadarError
 
@@ -97,6 +98,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     options = build_parser().parse_args(argv)
     try:
         options.config = _config_path(options.config)
+        options.settings = load_config(options.config)
         options.handler(options)
     except KeyboardInterrupt:
         return _fail('interrupted')

@@ -14,7 +14,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from itertools import islice
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -475,18 +475,47 @@ def contract_by_id(connection: sqlite3.Connection, identifier: str) -> Contract 
     row = connection.execute(f'{_CONTRACT_QUERY} WHERE id = ?', (identifier,)).fetchone()
     if row is None:
         return None
+    return _contract(row, _modifications_of(connection, identifier))
+
+
+def _modifications_of(connection: sqlite3.Connection, identifier: str) -> list[Modification]:
     changes = connection.execute(f'{_MODIFICATION_QUERY} WHERE contract_id = ?', (identifier,))
-    return _contract(row, (_modification(change[1:]) for change in changes))
+    return [_modification(change[1:]) for change in changes]
 
 
-def iter_candidates(
-    connection: sqlite3.Connection, min_price: float, include_closed: bool = False
-) -> Iterator[Contract]:
+def _all_modifications(connection: sqlite3.Connection) -> dict[str, list[Modification]]:
     changes: dict[str, list[Modification]] = {}
     for change in connection.execute(_MODIFICATION_QUERY):
         changes.setdefault(change[0], []).append(_modification(change[1:]))
+    return changes
+
+
+_CHANGED_DEADLINES = (
+    'WITH changed AS (SELECT contract_id, MIN(deadline_days) AS low, MAX(deadline_days) AS high '
+    'FROM modifications WHERE deadline_days > 0 GROUP BY contract_id) '
+)
+_ORIGINAL = '(CASE WHEN deadline_days > 0 THEN deadline_days END)'
+_LONGEST = f'MAX(COALESCE({_ORIGINAL}, high), COALESCE(high, {_ORIGINAL}))'
+_SHORTEST = f'MIN(COALESCE({_ORIGINAL}, low), COALESCE(low, {_ORIGINAL}))'
+
+
+def iter_candidates(
+    connection: sqlite3.Connection,
+    min_price: float,
+    include_closed: bool = False,
+    end_between: tuple[date, date] | None = None,
+) -> Iterator[Contract]:
     query = f'{_CONTRACT_QUERY} WHERE price >= ?'
+    values: list[Any] = [min_price]
     if not include_closed:
         query += " AND COALESCE(closed_on, '') = '' AND COALESCE(end_type, '') = ''"
-    for row in connection.execute(query, (min_price,)):
-        yield _contract(row, changes.get(row[0], ()))
+    if end_between is not None:
+        query = query.replace(' WHERE ', ' LEFT JOIN changed ON changed.contract_id = contracts.id WHERE ')
+        query = _CHANGED_DEADLINES + query
+        query += f' AND julianday(signed) + {_LONGEST} >= julianday(?)'
+        query += f' AND julianday(signed) + {_SHORTEST} <= julianday(?)'
+        values += [day.isoformat() for day in end_between]
+    changes = None if end_between is not None else _all_modifications(connection)
+    for row in connection.execute(query, values):
+        found = _modifications_of(connection, row[0]) if changes is None else changes.get(row[0], ())
+        yield _contract(row, found)

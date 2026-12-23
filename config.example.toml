@@ -1,0 +1,34 @@
+[filters]
+types = ["Aquisição de bens móveis", "Aquisição de serviços", "Locação de bens móveis"]
+min_deadline_days = 180
+min_price = 10000
+excluded_statuses = ["Em Anulação"]
+include_closed = false
+cpv_prefixes = []
+nuts_prefixes = []
+
+[[windows]]
+below = 75000
+opens = 120
+closes = 60
+
+[[windows]]
+below = 130000
+opens = 180
+closes = 120
+
+[[windows]]
+opens = 365
+closes = 180
+
+[privacy]
+hide_natural_persons = true
+
+[sender]
+name = "Ana Remetente"
+company = "Fornecedor Exemplo, Lda"
+email = "ana.remetente@fornecedor.example"
+phone = "210000000"
+
+[draft]
+do_not_contact = "do-not-contact.txt"
