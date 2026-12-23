@@ -4,7 +4,7 @@ import re
 import sqlite3
 import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from functools import lru_cache
 
@@ -45,49 +45,39 @@ _FRAMEWORK_ARTICLE = re.compile(
 
 _WORD_START = r'(?<![^\W_])'
 _WORD_END = r'(?![^\W_])'
-_LEGAL_WORDS = (
-    'associacao associacio associacion asociacion asociacio association associazione associatie biedriba '
-    'fundacao fundacio fundacion fundazioa foundation fondation fondazione stichting stiftung verein vereniging '
-    'cooperativa cooperative consorcio consorci consortium consorzio gesellschaft aktiengesellschaft '
-    'sociedade sociedad societe societa society spolka społka'
-).split()
-_CLEAR_FORM = re.compile(
-    _WORD_START
-    + rf'(?:{"|".join(_LEGAL_WORDS)}|unlimited company'
-    + r'|lda|l\.da|ld\.a|limitada|unipessoal|unipersonal|gmbh|mbh|llc|l\.l\.c|llp|ltd|ltda|limited'
-    + r'|inc|incorporated|corp|corporation|plc|srl|s\. ?r\. ?l|sarl|s\. ?a\. ?r\. ?l|s\.r\.o|pty|sgps|crl|c\.r\.l'
-    + r'|eireli|e\.p\.e|epe|sp\. ?z ?o\. ?o|d\.o\.o|kft|aps'
-    + r'|sasu|s\.a\.s\.u|eurl|e\.u\.r\.l|aisbl|a\.i\.s\.b\.l|asbl|a\.s\.b\.l|ivzw|vzw|v\.z\.w|bvba|b\.v\.b\.a|cvba'
-    + r'|sprl|s\.p\.r\.l|sccl|s\.c\.c\.l|scrl|s\.c\.r\.l|scarl|s\.c\.a\.?r\.l|oyj|pllc|p\.l\.l\.c|eeig|kgaa|eood|nyrt'
-    + r'|slne|s\.l\.n\.e|s\.a\.p\.i|s\.a r\.l|sa/nv|nv/sa|sp\. ?z\.o\.o|sp\.k|co\., ?lt|s\.coop|s\. coop\.'
-    + r'|(?:soc|sdad)\.? ?coop|unipersonale|snc di|s\.a\.s\.? di)'
-    + _WORD_END
+_DISTINCTIVE = frozenset(
+    'associacao associacio associacion asociacion asociacio association associazione associatie biedriba fundacao '
+    'fundacio fundacion fundazioa foundation fondation fondazione stichting stiftung verein vereniging cooperativa '
+    'cooperative consorcio consorci consortium consorzio gesellschaft aktiengesellschaft sociedade sociedad societe '
+    'societa society spolka społka lda limitada unipessoal unipersonal unipersonale gmbh ggmbh mbh llc llp ltd ltda '
+    'limited inc incorporated corp corporation plc srl sarl sro pty sgps crl eireli epe spzoo spk doo kft aps sasu '
+    'eurl aisbl asbl ivzw vzw bvba cvba sprl sccl scrl scarl oyj pllc eeig kgaa eood nyrt slne sapi scoop srls jsa '
+    'ehf ets gbr ohg vof pte pvt'.split()
 )
-_LONG_DOTTED = r's\s*\.\s*a\s*\.\s*[sul]|s\s*\.\s*l\s*\.\s*[ulo]|s\s*\.\s*p\s*\.\s*a'
-_SHORT_DOTTED = r's\s*\.\s*[ale]|b\s*\.\s*v|n\s*\.\s*v|a\s*\.\s*[gsb]'
-_DOTTED_FORM = re.compile(f'{_WORD_START}(?:{_LONG_DOTTED}|{_SHORT_DOTTED}){_WORD_END}', re.IGNORECASE)
-_LONG_DOTTED_FIRST = re.compile(f'(?:{_LONG_DOTTED}){_WORD_END}', re.IGNORECASE)
-_LEADING_FORM = re.compile(r'(?:SAS|UAB)\s+\S')
-_AFTER_FORM = re.compile(r'\.?\s*(?:$|[,;(/\-–—])')
-_SHORT_FORM = r'(?:SA|SAS|SAU|SL|SLU|SLL|BV|NV|AG|AB|AS|SE|SPA|SpA|KG|OY|Oy)'
-_SEPARATED_FORM = re.compile(rf'[,\-–—]\s*{_SHORT_FORM}(?=\.?\s*(?:$|[,;(\-–—]))')
-_LAST_FORM = re.compile(rf'([^\s.,]+)[\s.]+({_SHORT_FORM})$')
-_PAIR_FORM = r'LP|SC|KK|eV|(?i:l\.p|s\.c|e\.v|k\.k|k\.g)'
-_LONGER_FORM = (
-    r'SLP|SLL|SCP|SCA|SCS|SNC|SCL|SCoop|SCOOP|Sl|sl|Sas|SaS|Spa|spa|UAB|OU|OÜ|Oü|GbR|GBR|OHG|DAC|ACE|AIE|PTE|Pte'
-    r'|PVT|Pvt|ASA|EHF|DOO|Doo|SRO|VOF|CIC|ETS|A/S|a/s'
-    r'|(?i:s\.l\.p|s\.l\.l|s\.c\.p|s\.c\.a|s\.c\.s|s\.n\.c|s\.c\.l|g\.b\.r|o\.h\.g|d\.a\.c|a\.c\.e|a\.i\.e|v\.o\.f)'
+_PHRASES = frozenset(
+    (first, second)
+    for first, second in (
+        phrase.split()
+        for phrase in 'unlimited company,co lt,soc coop,sdad coop,snc di,sas di,sa nv,nv sa,sp zoo'.split(',')
+    )
 )
-_GUARDED_FORM = re.compile(
-    rf'(?<![^\s,\-–—])(?:(?P<pair>{_PAIR_FORM})|{_LONGER_FORM})(?=\.?\s*(?:$|[,;(/\-–—]))'
+_AMBIGUOUS = frozenset(
+    'sa sl bv nv ag ab as se lp sc slp spa kk ev ace uab sas sau slu sll slo sal kg oy ou ug dac aie asa cic scp sca '
+    'scs snc scl'.split()
 )
-_PARTNERS_FORM = re.compile(r'&.*,\s*P\.\s?C$')
-_INTERIOR_SL = re.compile(r'(?<![^\s,])(?:SL|Sl|S\.L\.?)(?=[\s\-–—])')
+_CLASSIC = frozenset('sa sl bv nv sas sau slu sll slo sal spa'.split())
+_NOT_IN_NAMES = frozenset('sl bv nv slu sll slo'.split())
+_PAIRS = frozenset('lp sc kk ev kg spa'.split())
+_LOOKS_LIKE_A_NAME = frozenset('sa se ag ab ace ou'.split())
+_LEADING = frozenset('sa nv bv sas uab'.split())
+_MIDDLE = frozenset('sl bv nv'.split())
 _TRADE_WORDS = frozenset('centro comunicaciones ensayos ingenieria laboral servicios sistemas soluciones'.split())
-_DECORATION = re.compile(
-    r'(?:\([^()]*\)?'
-    r'|[\s,\-–—]+(?:sucursal|suc\.)(?![^\W\d_]).*'
-    r'|[\s,\-–—]+(?:portugal|espanha|españa|spain|france|frança|italia|itália|deutschland|germany))$',
+_PARTNERS_FORM = re.compile(r'&.*,\s*P\.\s?C\.?$')
+_WORD = re.compile(r'[^\W_]+')
+_SEPARATOR_MARK = re.compile(r'[,;/(\-–—]')
+_BRANCH = re.compile(
+    r'(?:[\s,\-–—]+(?:sucursal|suc\.)(?![^\W\d_]).*'
+    r'|[\s,\-–—]+(?:portugal|espanha|españa|spain|france|frança|italia|itália|deutschland|germany))[\s.;]*$',
     re.IGNORECASE,
 )
 _PARTICLES = frozenset({'de', 'da', 'do', 'das', 'dos', 'e'})
@@ -319,69 +309,152 @@ def is_valid_nif(nif: str) -> bool:
     return int(nif[8]) == (0 if check >= 10 else check)
 
 
-def _without_decoration(name: str) -> str:
-    while True:
-        trimmed = _DECORATION.sub('', name.strip(' .,;-–—/')).strip(' .,;-–—/')
-        if trimmed == name:
-            return name
-        name = trimmed
+@dataclass(frozen=True)
+class _Token:
+    pieces: tuple[str, ...]
+    start: int
+    end: int
+    spaced: bool = False
+    separated: bool = False
+    closing: bool = False
+    stopped: bool = False
+
+    @property
+    def raw(self) -> str:
+        return ''.join(self.pieces)
+
+    @property
+    def text(self) -> str:
+        return _fold(self.raw)
+
+    @property
+    def dotted(self) -> bool:
+        return len(self.pieces) > 1
+
+    @property
+    def initials(self) -> bool:
+        return self.dotted and self.spaced and all(len(piece) == 1 for piece in self.pieces)
 
 
-def _has_dotted_form(name: str) -> bool:
-    if _LONG_DOTTED_FIRST.match(name):
+def _continues(token: _Token, gap: str, word: str, dot_follows: bool) -> bool:
+    previous, mark = token.pieces[-1], gap.strip()
+    if len(token.pieces[0]) > 2 or len(previous) > 2:
+        return False
+    complete = len(token.pieces) > 2 and any(map(str.isspace, gap))
+    if complete and (not token.spaced or word in ('a', 'e', 'y')):
+        return False
+    if mark == '.':
+        if gap == '.':
+            return len(word) <= 2 or word.casefold() == 'coop'
+        return len(word) == 1 and word not in ('e', 'y')
+    if len(previous) != 1 or len(word) != 1:
+        return False
+    return mark == '/' or (not mark and token.dotted and dot_follows)
+
+
+def _tokens(name: str) -> list[_Token]:
+    found: list[_Token] = []
+    for match in _WORD.finditer(name):
+        word, start, end = match[0], match.start(), match.end()
+        if found:
+            last = found[-1]
+            gap = name[last.end : start]
+            if _continues(last, gap, word, name.startswith('.', end)):
+                spaced = last.spaced or (gap.strip() != '/' and any(map(str.isspace, gap)))
+                found[-1] = replace(last, pieces=(*last.pieces, word), end=end, spaced=spaced)
+                continue
+        found.append(_Token((word,), start, end))
+    for position, token in enumerate(found):
+        before = name[found[position - 1].end : token.start] if position else ''
+        after = name[token.end :].lstrip('. ')
+        separated = _SEPARATOR_MARK.search(before) is not None
+        closing = not after or _SEPARATOR_MARK.match(after) is not None
+        stopped = name.startswith('.', token.end)
+        found[position] = replace(token, separated=separated, closing=closing, stopped=stopped)
+    return found
+
+
+def _has_distinctive_form(name: str) -> bool:
+    tokens = _tokens(name)
+    given = any(token.text in _GIVEN_NAMES for token in tokens)
+    for token in tokens:
+        if token.text in _DISTINCTIVE and not (given and token.initials and not token.closing):
+            return True
+    if any((first.text, second.text) in _PHRASES for first, second in zip(tokens, tokens[1:])):
         return True
-    return any(_AFTER_FORM.match(name, found.end()) for found in _DOTTED_FORM.finditer(name))
+    return any(
+        first.text == 's' and second.text == 'coop' and name.startswith('.', second.end)
+        for first, second in zip(tokens, tokens[1:])
+    )
 
 
-def _ends_in_short_form(name: str) -> bool:
-    found = _LAST_FORM.search(name)
-    if found is None:
+def _is_classic(token: _Token) -> bool:
+    return token.text in _CLASSIC and (token.dotted or token.text != 'spa')
+
+
+def _looks_personal(tokens: Sequence[_Token], position: int, words: frozenset[str]) -> bool:
+    token, form = tokens[position], tokens[position].text
+    previous = tokens[position - 1] if position else None
+    if form != token.raw.casefold() and form != 'ou':
+        return True
+    if not token.dotted and token.raw.istitle() and form in _LOOKS_LIKE_A_NAME:
+        return True
+    if previous and not token.separated and previous.text in _PARTICLES:
+        return True
+    initial = previous is not None and len(previous.raw) == 1 and previous.text != 'y'
+    if form in _PAIRS and (initial or words & (_GIVEN_NAMES | _SURNAMES)):
+        return True
+    complete = token.stopped or position == len(tokens) - 1
+    return token.initials and not (_is_classic(token) and token.closing and complete)
+
+
+def _closing_form_counts(tokens: Sequence[_Token], token: _Token, words: frozenset[str]) -> bool:
+    if not words & _GIVEN_NAMES:
+        return True
+    if not _is_classic(token):
         return False
-    before, form = _fold(found[1]), found[2]
-    if before in _PARTICLES:
-        return False
-    return form != 'SA' or _fold(name.split()[0]) not in _GIVEN_NAMES
+    if token.dotted or token.separated or token.text in _NOT_IN_NAMES:
+        return True
+    return tokens[0].text not in _GIVEN_NAMES
 
 
-def _words(name: str) -> frozenset[str]:
-    return frozenset(re.findall(r'[^\W\d_]+', _fold(name)))
-
-
-def _follows_name(before: str, pair: bool) -> bool:
-    words = before.rstrip(' ,-–—').split()
-    if not words or _fold(words[-1]) in _PARTICLES:
-        return False
-    return not pair or len(words[-1].rstrip('.')) > 1
-
-
-def _has_guarded_form(name: str) -> bool:
-    words = _words(name)
+def _earlier_form_counts(tokens: Sequence[_Token], position: int, words: frozenset[str]) -> bool:
+    token = tokens[position]
     if words & _GIVEN_NAMES:
         return False
-    for found in _GUARDED_FORM.finditer(name):
-        pair = found['pair'] is not None or found[0].casefold() == 'spa'
-        if _follows_name(name[: found.start()], pair) and not (pair and words & _SURNAMES):
-            return True
-    return False
-
-
-def _has_interior_sl(name: str) -> bool:
-    words = _words(name)
-    if words & _GIVEN_NAMES or not words & _TRADE_WORDS:
+    if token.dotted and _is_classic(token):
+        return True
+    if words & _SURNAMES:
         return False
-    return any(_follows_name(name[: found.start()], False) for found in _INTERIOR_SL.finditer(name))
+    if token.separated:
+        return True
+    if not position:
+        return token.text in _LEADING and token.raw.isupper()
+    if token.text not in _MIDDLE or not (token.raw.isupper() or token.raw == 'Sl'):
+        return False
+    return len(tokens) - position > 2 or bool(words & _TRADE_WORDS)
 
 
+def _counts_as_form(tokens: Sequence[_Token], position: int, words: frozenset[str]) -> bool:
+    token = tokens[position]
+    if token.text not in _AMBIGUOUS or len(tokens) == 1 or _looks_personal(tokens, position, words):
+        return False
+    if token.closing:
+        return _closing_form_counts(tokens, token, words)
+    return _earlier_form_counts(tokens, position, words)
+
+
+@lru_cache(maxsize=65536)
 def has_company_form(name: str) -> bool:
     name = unicodedata.normalize('NFC', ' '.join(name.split()))
-    if _CLEAR_FORM.search(_fold(name)):
+    if _has_distinctive_form(name):
         return True
-    core = _without_decoration(name)
-    if _LEADING_FORM.match(core):
+    core = _BRANCH.sub('', re.sub(r'\([^()]*\)?', ';', name))
+    tokens = _tokens(core)
+    words = frozenset(token.text for token in tokens)
+    if any(_counts_as_form(tokens, position, words) for position in range(len(tokens))):
         return True
-    if _has_dotted_form(core) or _SEPARATED_FORM.search(core) is not None or _ends_in_short_form(core):
-        return True
-    return _has_guarded_form(core) or _has_interior_sl(core) or _PARTNERS_FORM.search(core) is not None
+    return _PARTNERS_FORM.search(core) is not None
 
 
 def is_natural_person(nif: str | None, name: str) -> bool:
